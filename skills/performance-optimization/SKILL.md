@@ -146,6 +146,17 @@ A fix is a hypothesis until you re-measure. This step decides whether it survive
 
 **Beat the noise, not just the mean.** Repeat the measurement and compare the delta against run-to-run variance. A 3% gain inside ±5% variance is not a gain; it is a different sample.
 
+**Vet the number before you trust it.** Answer each with evidence from a run, not from reading the code:
+
+1. **What limits it?** Ask "why not double?" and name the limiter (CPU on one core, I/O wait, lock, the load generator itself) from a profile taken in a separate, unreported run. If a change didn't move the number, the limiter says why.
+2. **Was each side tuned like production?** Release build, production flags, pools, batching, cache temperature, same data. If one side ran on defaults, you compared configurations, not code.
+3. **Does it break a limit?** Do the arithmetic against bandwidth, cores, and the share of time the changed piece took. Removing a piece that is 10% of the run can make it at most about 11% faster, unless the change also shrinks work elsewhere (less allocation means less GC, say). A result past the bound means profile the rest of the run before you trust it: it may be a real side effect, or a cache, a no-op, or a bug.
+4. **Did it error?** Count failures and check outputs are correct, not just present. Rejections are fast.
+5. **Did the work happen?** Confirm the requests landed, rows were written, and the result was used inside the timed region. Unawaited promises, uniterated generators, and results the JIT discards time nothing.
+6. **Alternate the runs.** At least 5 per side, balancing the order (A/B, then B/A) and resetting shared state between runs, so warmup, throttling, and drift favor neither. Report the median and range.
+
+If you can't name the limiter, a side ran untuned, or you couldn't check 4 and 5, the verdict is **inconclusive**: treat it as not yet a keep, name the gap, and re-measure before deciding. Report the number with its unit, run count, range, and limiter: "p50 41 ms → 33 ms, median of 7 runs per side, range 32–35 ms, bound by JSON parsing on one core."
+
 Then decide, strictly:
 
 | Result vs. baseline | Action |
@@ -154,6 +165,7 @@ Then decide, strictly:
 | Within noise (no measurable change) | **Revert.** |
 | Worse | **Revert.** |
 | Improved, but a test went red | **Revert.** A regression wearing a win's clothing. |
+| Inconclusive (unvetted number) | **Don't decide yet.** Close the gap, then re-measure. |
 
 **"Neutral" is a revert, not a keep.** This is the step teams skip: the change is already written, throwing it away feels wasteful, so it lands unmeasured, and the codebase accretes complexity that never bought anything. Code you keep, you maintain forever. Make it pay for itself.
 

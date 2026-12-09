@@ -24,11 +24,12 @@ Apply this skill when:
 - An agent is producing volume nobody is reading line by line
 - CI has checks but nobody can say which ones block a merge and which ones are decoration
 - Coverage, performance, or accessibility numbers get argued about per-PR instead of decided once
+- The user keeps correcting agents for the same mistake, or you are about to write the same rule into a rules file a second time (Step 8)
 - You're about to run `/build auto` or any autonomous loop, and the only thing standing between it and main is a test suite the agent also wrote
 
 **When NOT to use:**
 
-- The project already has a `CONSTRAINTS.md` and the user isn't changing it — read it and follow it instead
+- The project already has a `CONSTRAINTS.md` and the user isn't changing it — read it and follow it instead (except for a repeated correction: go straight to Step 8)
 - One-off scripts, spikes, throwaway prototypes
 - The user wants a code review right now (`code-review-and-quality`) or a CI pipeline built (`ci-cd-and-automation`)
 - Pre-product-market-fit code with a two-week expected lifetime — the floor below is still worth it, the rest isn't
@@ -238,6 +239,18 @@ The alternative asks for no decision: record where you are, then refuse to get w
 
 This also answers a fair objection to training. Models are rewarded for passing tests, which you can evaluate in seconds. Architectural rot shows up over months and never reaches the weights. A ratchet is the missing penalty, written down where the build can see it.
 
+### Step 8: Encode a repeated correction
+
+Use this step only when the user has corrected the same agent mistake twice. It runs on its own, without the interview, and works with an existing `CONSTRAINTS.md`. A longer rules file is the weakest fix, because nothing fails when an agent skips it. Assume the next agent sees only the files it opened, copies the nearest example, and takes the shortest path that compiles. Fix the mistake class at the highest level that works:
+
+1. **Architecture.** Make the wrong way impossible: one owner per piece of state, one supported way per task, internals the wrong import can't reach, one source of truth instead of hand-synced lists. Delete the old way and dead code an agent would copy.
+2. **Types.** Make the bad state unwritable.
+3. **Lint or CI check whose error names the fix** ("import `logger` from `src/log.ts`, not `console.log`"). If the pattern is already common, fail only when a change adds more, as a ratchet (Step 7).
+4. **Test** the behavior the mistake broke.
+5. **Docs or agent rules, last,** and only for judgment calls no check can make. Give an example of the failure.
+
+Prove each new check fails on a real past instance of the mistake (check out the old commit or reapply the bad diff) and passes on the fix. Run the same command locally and in CI. Record the rule and what enforces it in `CONSTRAINTS.md` or the agent instruction file; drop a written rule once a check makes its mistake impossible. Report each class with its evidence, the level you picked, and why a higher level didn't work.
+
 ## Sane Defaults
 
 When the user has no opinion, use these. They're chosen to be met by most codebases on day one.
@@ -307,6 +320,7 @@ The skill was applied correctly when:
 - [ ] Exceptions have an owner and an expiry date
 - [ ] `AGENTS.md` or `CLAUDE.md` points at the file
 - [ ] A trial run on the current branch produces no failures the user disagrees with
+- [ ] If Step 8 applied, each check added for a repeated correction fails on a real past instance of the mistake
 - [ ] Each enforced command fails on a deliberate violation and scanner error, passes a clean control, and preserves the agreed severity threshold
 
 ## See Also

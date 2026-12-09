@@ -241,6 +241,8 @@ This catches issues that a single model might miss — different models have dif
 
 Treat each finding from the second reviewer, whether a model or a tool, as a claim to check. Trace its trigger to the claimed effect and try the smallest safe, non-destructive check of that path; compare with the base when it claims a regression. Report each claim as **Reproduced** (trigger, check, observed result) or **Uncertain** (what was checked, why it did not settle, and what evidence would). Drop a claim only when specific evidence contradicts it. A passing unrelated test or one failed attempt does not refute it.
 
+For any change that looks risky or that you don't trust, from either reviewer, name the one fact it is safe because of ("this call only drops cache entries that are already dead") and prove it with a script or test that runs the real code. Run untrusted code only in a disposable sandbox with no secrets or production access. Report the fact as proven, with the output, or as unproven when you can't run it safely.
+
 **Example prompt for a review agent:**
 ```
 Review this code change for correctness, security, and adherence to
