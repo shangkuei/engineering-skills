@@ -48,6 +48,10 @@ class Selection(unittest.TestCase):
                 "audit.json": [{"expect": "code-review-and-quality"}]}
         self.assertEqual(list(routing_diff.select_sets(sets, {"idea-refine"})), ["trio.json"])
 
+    def test_not_cases_select_a_set_but_do_not_cover_the_skill(self):
+        sets = {"neg.json": [{"expect": "not:constraint-driven-development"}, {"expect": "other"}]}
+        self.assertEqual(list(routing_diff.select_sets(sets, {"constraint-driven-development"})), ["neg.json"])
+
     def test_compare_reports_only_moved_rows(self):
         base = [{"query": "q1", "expect": "a", "got": ["a"], "hits": 1},
                 {"query": "q2", "expect": "b", "got": ["b"], "hits": 1}]
@@ -62,6 +66,11 @@ class Failures(unittest.TestCase):
         self.assertEqual([g for _, g in routing_diff.failed_runs(outs)], ["error:Invalid API key", "timeout"])
 
 class Hits(unittest.TestCase):
+    def test_not_expectation_and_errors(self):
+        self.assertTrue(route_eval.is_hit("not:a", "b", set()))
+        self.assertFalse(route_eval.is_hit("not:a", "a", set()))
+        self.assertFalse(route_eval.is_hit("a", "error:Invalid API key", set()))
+
     def test_other_fails_only_when_a_competing_skill_is_picked(self):
         competitors = {"idea-refine", "interview-me"}
         self.assertTrue(route_eval.is_hit("other", "code-review-and-quality", competitors))

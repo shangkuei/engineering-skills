@@ -78,8 +78,8 @@ def load_sets(rev):
     return {p: json.loads(git("show", f"{rev}:{p}")) for p in sorted(paths)}
 
 def select_sets(sets, skills):
-    """Eval sets that expect at least one of the given skills."""
-    return {p: items for p, items in sets.items() if skills & {it["expect"] for it in items}}
+    """Eval sets about at least one of the given skills, as a positive or a `not:` case."""
+    return {p: items for p, items in sets.items() if skills & route_eval.competitors(items)}
 
 def compare(base_out, head_out):
     """Rows whose hit count moved, as (query, expect, base got, head got, delta)."""
@@ -136,6 +136,7 @@ def main(argv=None):
     except subprocess.CalledProcessError as e:
         print(f"git failed: {' '.join(e.cmd)}\n{e.stderr}", file=sys.stderr)
         return 2
+    # Only a positive case tests that the trigger fires; `not:` cases alone leave it untested.
     covered = {it["expect"] for items in sets.values() for it in items}
     uncovered = sorted(routable - covered)
 
