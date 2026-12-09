@@ -6,7 +6,7 @@ Checks which skill `claude -p` invokes first for each prompt, using the skills i
 python3 evals/routing/route_eval.py evals/routing/stress-test-trio.json results.json 2 <model-id>
 ```
 
-`expect: "other"` means the prompt must not route to idea-refine, interview-me, or doubt-driven-development.
+`expect: "other"` means the prompt must not route to idea-refine, interview-me, or doubt-driven-development. `expect: "not:<skill>"` means it must not route to that skill. A run that errors or times out never counts as a hit.
 
 | Date | Descriptions | Result |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ The remaining miss is the vague "build me a dashboard" prompt, which the host's 
 
 ## Comparing two revisions without touching the installed skills
 
-Make a scratch directory whose `.claude/skills/` holds one symlink per skill of the revision under test (for an old revision, `git archive <rev> skills` into a temporary folder first). Run the eval from that directory with `claude -p ... --setting-sources project` added to the command in `route_eval.py`. That flag drops user-level skills, so only the revision's skills compete.
+Make a scratch directory whose `.claude/skills/` holds one symlink per skill of the revision under test (for an old revision, `git archive <rev> skills` into a temporary folder first). Run the eval from that directory and pass `--setting-sources project` after the model id; `route_eval.py` forwards any extra arguments to `claude -p`. That flag drops user-level skills, so only the revision's skills compete.
 
 ## review-audit.json
 

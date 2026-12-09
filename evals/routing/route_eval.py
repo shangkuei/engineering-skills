@@ -5,8 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 TIMEOUT = 90
 SKILL_PATH = re.compile(r"/skills/([a-z0-9-]+)/SKILL\.md")
 
-def first_skill(query, model):
-    cmd = ["claude", "-p", query, "--output-format", "stream-json", "--verbose", "--model", model]
+def first_skill(query, model, extra):
+    cmd = ["claude", "-p", query, "--output-format", "stream-json", "--verbose", "--model", model, *extra]
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=os.getcwd(), env=env, text=True)
     start = time.time()
@@ -37,15 +37,24 @@ def first_skill(query, model):
         if p.poll() is None:
             p.kill()
 
-def main(eval_path, out_path, runs, model):
+def hit(expect, got):
+    if got.startswith(("error", "timeout")):
+        return False
+    if expect.startswith("not:"):
+        return got != expect[4:]
+    if expect == "other":
+        return got not in TRIO
+    return got == expect
+
+def main(eval_path, out_path, runs, model, extra=()):
     items = json.load(open(eval_path))
     jobs = [(i, r) for i in range(len(items)) for r in range(runs)]
     with ThreadPoolExecutor(6) as ex:
-        res = list(ex.map(lambda j: (j, first_skill(items[j[0]]["query"], model)), jobs))
+        res = list(ex.map(lambda j: (j, first_skill(items[j[0]]["query"], model, extra)), jobs))
     out = []
     for i, it in enumerate(items):
         got = [s for (j, s) in res if j[0] == i]
-        out.append({**it, "got": got, "hits": sum(g == it["expect"] or (it["expect"] == "other" and g not in TRIO) for g in got)})
+        out.append({**it, "got": got, "hits": sum(hit(it["expect"], g) for g in got)})
     json.dump(out, open(out_path, "w"), indent=2)
     total = sum(o["hits"] for o in out); n = len(items) * runs
     print(f"{total}/{n} routed as expected")
@@ -54,4 +63,4 @@ def main(eval_path, out_path, runs, model):
 
 TRIO = {"idea-refine", "interview-me", "doubt-driven-development"}
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4])
+    main(sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4], sys.argv[5:])
