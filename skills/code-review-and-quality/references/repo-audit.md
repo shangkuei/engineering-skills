@@ -17,13 +17,13 @@ Adapted from [ponytail-audit](https://github.com/DietrichGebert/ponytail/blob/eb
 Use the five axes, with these repository-level checks added:
 
 1. **Correctness:** callers that disagree with what a function returns, and the same rule implemented differently in two places.
-2. **Security and data loss:** follow [security-and-hardening](../../security-and-hardening/SKILL.md). Include swallowed errors, writes in the wrong order, and missing transactions.
+2. **Security and data loss:** use [shared/security-checklist.md](shared/security-checklist.md). Include swallowed errors, writes in the wrong order, and missing transactions.
 3. **Scale at the expected load:** check-then-write races, work repeated by every process, collections that only grow, a query per item, and per-process state that must be shared.
 4. **Missing tests:** risky logic (a branch, a parser, money, security, data writes) with no test that fails when it breaks. Name one good test, not a coverage target.
 5. **Performance:** report large slowdowns as findings. Report small wins as Optional.
 6. **Code that should not exist:** dead code, unused options and config, duplicate helpers (name the one to keep), a dependency the standard library replaces, an abstraction with one implementation, near-copies that must change together, and a function doing several unrelated jobs. Split by job, never by line count.
 
-Also list the debt ledger: every `shortcut:` comment marker (see [incremental-implementation](../../incremental-implementation/SKILL.md) Rule 0), found with
+Also list the debt ledger. A deliberate shortcut is marked with a one-line comment, `shortcut: <the limit>, <when to upgrade>`. Find every marker with
 `git grep -nE '(#|//|/[*]|--) ?shortcut:'`. Show each as `<file>:<line>, <limit>, <upgrade trigger>`. Tag a marker that names no upgrade trigger `no-trigger`.
 
 ## 3. Check before reporting

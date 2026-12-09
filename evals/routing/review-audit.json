@@ -1,0 +1,10 @@
+[
+ {"expect":"code-review-and-quality","query":"audit this whole codebase: find bugs, security holes, things that break under load, and code we can delete"},
+ {"expect":"code-review-and-quality","query":"I just inherited this repo. Do a full quality audit of the services/ package and rank what to fix first."},
+ {"expect":"code-review-and-quality","query":"what can I delete from this repository? look for dead code, unused config, and duplicate helpers across the project"},
+ {"expect":"code-review-and-quality","query":"review my PR before I merge it: it renames the billing job and adds a retry"},
+ {"expect":"security-and-hardening","query":"audit this login handler for vulnerabilities against the OWASP Top Ten"},
+ {"expect":"security-and-hardening","query":"npm audit shows 3 high vulnerabilities, triage them and tell me which matter"},
+ {"expect":"accessibility-engineering","query":"audit the checkout page for WCAG 2.2 AA issues"},
+ {"expect":"code-simplification","query":"this function works but has five levels of nesting, clean it up without changing behavior"}
+]
