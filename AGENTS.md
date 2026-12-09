@@ -1,0 +1,47 @@
+# AGENTS.md
+
+Guidance for coding agents working in this repository. For what the pack is and how to install it, see [README.md](README.md).
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `skills/<name>/SKILL.md` | One skill per folder. The folder name matches the `name` in the frontmatter. |
+| `skills/<name>/references/` | Supporting files the skill loads on demand. `references/shared/` holds copies of files that several skills use. |
+| `skills/<name>/agents/openai.yaml` | Present on entry skills only. It sets `allow_implicit_invocation: false` for Codex. |
+| `agents/*.md` | Specialist reviewer agents that the entry skills call. |
+| `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
+| `docs/licenses/` | License texts of upstream sources other than the baseline, which is in `LICENSE`. |
+| `evals/routing/` | Routing eval: which skill `claude -p` picks first for each prompt. |
+| `scripts/check-shared-refs.sh` | Fails when the copies of a shared reference differ. |
+
+## Editing skills
+
+- **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `ship`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
+- **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run a routing eval before and after you change a description and record the result in `evals/routing/README.md`.
+- **Keep each skill self-contained.** A skill must work when it is installed alone, which is why shared references are copied, not linked. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
+- When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
+
+## Porting from upstream
+
+Use the `skill-port` skill. Every port must:
+
+1. Pin the source commit and record the source, destination, and behavior adopted in `docs/upstreams.md`.
+2. Keep the upstream license and notices. Add the license text to `docs/licenses/` if it is not already there. For Apache-2.0 sources, also carry over any NOTICE content and state that the files were modified.
+3. Adopt the behavior in this pack's own wording, not by copying text wholesale. Do not port from a source without a license that permits it.
+
+## Checks
+
+```bash
+scripts/check-shared-refs.sh
+```
+
+```bash
+python3 evals/routing/route_eval.py evals/routing/stress-test-trio.json results.json 2 <model-id>
+```
+
+Run the eval from a directory that has no project `.claude/`, so only the installed skills compete. It calls the Claude API.
+
+## Git
+
+Use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, ...). Keep a port, a trigger change, and an unrelated edit in separate commits.

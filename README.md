@@ -1,0 +1,75 @@
+# engineering-skills
+
+A pack of engineering workflow skills and specialist agents for coding agents such as Claude Code. Each skill encodes one process a senior engineer follows, from clarifying an idea through spec, plan, build, test, review, and launch.
+
+The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills) and adds selected ideas ported from other packs, sharper trigger descriptions, and a routing eval. See [Credits](#credits).
+
+## What's inside
+
+**Entry skills** you invoke by name. They never trigger on their own.
+
+| Skill | What it does |
+| --- | --- |
+| `spec` | Draft a new specification, or a delta spec for a change to a shipped one. |
+| `plan` | Turn an agreed spec into dependency-ordered vertical slices with acceptance criteria. |
+| `build` | Build the next pending task, run an approved plan with `auto` or `all`, or draft a PR body with `pr`. |
+| `test` | Run test-driven development for new behavior, or the Prove-It workflow for a bug. |
+| `review` | Review a change across correctness, readability, architecture, security, and performance. |
+| `constraints` | Agree on a project quality bar and enforce it with a check, guard, or ratchet. |
+| `ship` | Run launch checks and combine code, security, and test reviews into a go or no-go. |
+
+**Workflow skills** the agent picks up when a task matches their description.
+
+| Phase | Skills |
+| --- | --- |
+| Clarify | `interview-me`, `idea-refine`, `doubt-driven-development` |
+| Define and plan | `spec-driven-development`, `planning-and-task-breakdown`, `api-and-interface-design` |
+| Build | `incremental-implementation`, `test-driven-development`, `source-driven-development`, `frontend-ui-engineering`, `context-engineering` |
+| Verify | `debugging-and-error-recovery`, `browser-testing-with-devtools`, `accessibility-engineering`, `performance-optimization`, `security-and-hardening` |
+| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `constraint-driven-development` |
+| Operate | `ci-cd-and-automation`, `observability-and-instrumentation`, `shipping-and-launch`, `deprecation-and-migration`, `documentation-and-adrs` |
+| Meta | `using-agent-skills` (maps tasks to skills), `skill-port` (assesses an upstream skill for adoption) |
+
+**Agents** in [agents/](agents): `code-reviewer`, `security-auditor`, `test-engineer`, `accessibility-auditor`, and `web-performance-auditor`. The entry skills call them for independent reviews.
+
+## Install
+
+Claude Code loads personal skills from `~/.claude/skills/` and agents from `~/.claude/agents/`. Clone the repo and symlink each skill and agent, so a `git pull` updates them in place:
+
+```bash
+git clone https://github.com/shangkuei/engineering-skills.git
+cd engineering-skills
+mkdir -p ~/.claude/skills ~/.claude/agents
+for d in skills/*/; do ln -sfn "$PWD/$d" ~/.claude/skills/"$(basename "$d")"; done
+for f in agents/*.md; do ln -sfn "$PWD/$f" ~/.claude/agents/"$(basename "$f")"; done
+```
+
+Each skill is self-contained, so you can also link only the ones you want. Shared reference files are copied into every skill that needs them.
+
+To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
+
+## Usage
+
+Type an entry skill as a slash command, for example `/spec`, `/plan`, or `/build auto`. Everything else triggers from the task itself: ask Claude to "find out why this test started failing" and it reaches for `debugging-and-error-recovery`. If you are not sure which skill fits, ask for `using-agent-skills`.
+
+## Checks
+
+| Command | What it checks |
+| --- | --- |
+| `scripts/check-shared-refs.sh` | Copies of each shared reference file are identical across skills. |
+| `python3 evals/routing/route_eval.py ...` | Which skill `claude -p` picks first for a set of prompts. See [evals/routing](evals/routing/README.md). |
+
+The routing eval calls the Claude API, so it needs the `claude` CLI signed in.
+
+## Credits
+
+This pack is built on other people's work. [docs/upstreams.md](docs/upstreams.md) records each source, the commit it was pinned to, and what was adopted.
+
+- [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills), MIT. The baseline skills and agents.
+- [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT. Ideas ported into `code-review-and-quality`, `interview-me`, `prepare-pr`, and `planning-and-task-breakdown`.
+
+Upstream license texts are kept in [docs/licenses](docs/licenses).
+
+## License
+
+[MIT](LICENSE). Ported material keeps its upstream copyright and license notices.
