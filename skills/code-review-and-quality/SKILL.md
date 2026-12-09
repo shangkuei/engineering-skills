@@ -175,6 +175,10 @@ For each file changed:
 5. Performance: Any bottlenecks?
 ```
 
+List the changed files from the pinned diff before you start. End each one as reviewed, or skipped with a concrete reason such as generated, vendored, or too large to read in the time available. Don't drop a file silently.
+
+While reading each file, ask which existing caller or user workflow now behaves differently. A deleted file or removed interface can matter even with no new lines to review.
+
 ### Step 4: Check Standards and Spec separately
 
 - **Standards.** Check the diff against the applicable rules. Cite the rule and the affected location. Treat general design heuristics as judgment calls and defer to documented repo conventions.
@@ -199,6 +203,8 @@ Label every comment with its severity so the author knows what's required vs opt
 This prevents authors from treating all feedback as mandatory and wasting time on optional suggestions.
 
 **Lead with what matters.** Order findings by leverage: correctness and security first, then structural regressions and missed simplifications, then everything else. Don't bury a real issue under cosmetic nits — a few high-conviction comments beat a long list. If you have one structural problem and ten nits, the structural problem *is* the review.
+
+**Report coverage and behavior changes.** Give the total of changed files, how many were reviewed, and each skipped file with its reason, even when there are no findings. Report a material behavior change in its own section even when it is intentional and has no defect. Name the affected workflow, what happened before and what happens now, and cite the location. For example, removing a public option breaks scripts that still pass it. If a finding already describes the change, don't repeat it in this section. Omit the section when nothing changes for callers.
 
 ### Step 6: Verify the Verification
 
@@ -232,6 +238,8 @@ Human makes the final call
 ```
 
 This catches issues that a single model might miss — different models have different blind spots.
+
+Treat each finding from the second reviewer, whether a model or a tool, as a claim to check. Trace its trigger to the claimed effect and try the smallest safe, non-destructive check of that path; compare with the base when it claims a regression. Report each claim as **Reproduced** (trigger, check, observed result) or **Uncertain** (what was checked, why it did not settle, and what evidence would). Drop a claim only when specific evidence contradicts it. A passing unrelated test or one failed attempt does not refute it.
 
 **Example prompt for a review agent:**
 ```
