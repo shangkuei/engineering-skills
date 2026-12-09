@@ -16,7 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import route_eval
 
 WORKTREE = "WORKTREE"
-SETS_GLOB = "evals/routing/*.json"
+SETS_DIR = "evals/routing"
+SETS_GLOB = SETS_DIR + "/*.json"
 # Two runs of the same descriptions can differ by a hit, so a one-hit drop is not a regression.
 DEFAULT_TOLERANCE = 1
 
@@ -65,12 +66,16 @@ def materialize(rev, dest):
         tar.extractall(os.path.dirname(target), filter="data")
     return dest
 
-def load_sets(paths):
-    sets = {}
-    for p in paths:
-        with open(p) as f:
-            sets[p] = json.load(f)
-    return sets
+def load_sets(rev):
+    """Eval sets as committed at rev, or on disk for WORKTREE, so uncommitted cases cannot change a commit's result."""
+    if rev == WORKTREE:
+        sets = {}
+        for p in sorted(glob.glob(SETS_GLOB)):
+            with open(p) as f:
+                sets[p] = json.load(f)
+        return sets
+    paths = [p for p in git("ls-tree", "--name-only", rev, SETS_DIR + "/").splitlines() if p.endswith(".json")]
+    return {p: json.loads(git("show", f"{rev}:{p}")) for p in sorted(paths)}
 
 def select_sets(sets, skills):
     """Eval sets that expect at least one of the given skills."""
@@ -126,7 +131,11 @@ def main(argv=None):
         print("No model-invocable skill trigger changed; nothing to evaluate.")
         return 0
 
-    sets = select_sets(load_sets(sorted(glob.glob(SETS_GLOB))), routable)
+    try:
+        sets = select_sets(load_sets(args.head), routable)
+    except subprocess.CalledProcessError as e:
+        print(f"git failed: {' '.join(e.cmd)}\n{e.stderr}", file=sys.stderr)
+        return 2
     covered = {it["expect"] for items in sets.values() for it in items}
     uncovered = sorted(routable - covered)
 
