@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Draft a new specification or a delta spec using Addy’s specification workflow.
+description: Draft a new specification, or a delta spec for a change to a shipped one, and get it approved before implementation.
 disable-model-invocation: true
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Run Addy’s launch checks and combine specialist assessments into a go/no-go decision with rollback evidence.
+description: Run launch checks and combine code, security, and test specialist reviews into a go/no-go decision with rollback steps.
 disable-model-invocation: true
 ---
 

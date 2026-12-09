@@ -1,6 +1,6 @@
 ---
 name: skill-port
-description: Assess an upstream agent skill, playbook, or skills repo supplied for possible adoption into this developer skills pack. Identify what is worth porting, where it fits, and ask the user to choose before editing.
+description: Assesses an upstream agent skill, playbook, or skills repo for adoption into this developer-skills pack. Inventories it, compares each idea with the existing skills, and asks the user which to port before editing. Use when the user shares a skill or skills-repo URL, asks "should we adopt or port X" or "is this worth importing", or wants another pack compared against this one. Not for writing a brand-new skill from scratch or tuning an existing skill's wording.
 ---
 
 # Evaluate a skill port
@@ -31,4 +31,4 @@ After sharing the full repository inventory, highlight the most promising option
 
 When the user asks to apply a specific choice, stage the smallest change in an isolated copy. The shared checkout may already be linked into agents. Compare the current and proposed instructions on a representative task and check an adjacent request if routing changes. Record what ran and what changed.
 
-Apply the evaluated change and record the pinned source, license, adopted behavior, target files, and observed result in the repo's provenance log. Use `docs/upstreams.md` if the pack has no log. Preserve applicable notices. Leave commits to the user's Git instructions.
+Apply the evaluated change and record the pinned source, license, adopted behavior, target files, and observed result in the repo's provenance log. Use `docs/upstreams.md` if the pack has no log. Preserve applicable notices. If the port changes a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`. Leave commits to the user's Git instructions.

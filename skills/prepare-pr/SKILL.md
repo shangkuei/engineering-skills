@@ -1,6 +1,6 @@
 ---
 name: prepare-pr
-description: Draft a pull request body from the intended Git comparison, with before-and-after evidence and the impact and reversibility of merging. Use for build pr or when asked to draft a PR description.
+description: Drafts a pull request body from the full branch comparison, with a summary, before-and-after evidence, and merge risk and reversibility. Use when asked to write, draft, or update a PR description, or through `/build pr`. Not for commit messages, branching, or the git mechanics of opening a PR (use git-workflow-and-versioning).
 ---
 
 # Prepare a pull request

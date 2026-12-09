@@ -16,4 +16,4 @@ Read [code-review-and-quality](../code-review-and-quality/SKILL.md). Use the req
 
 Also run the base skill's separate standards and spec checks, and report each result on its own, including when one has no findings or no source.
 
-Report verified locations and a concrete fix for actionable findings. Use the Addy severity categories Critical, Required, Optional, and Nit. Apply fixes or post review comments only within the user’s authorization.
+Report verified locations and a concrete fix for actionable findings. Use the severity categories Critical, Required, Optional, and Nit. Apply fixes or post review comments only within the user’s authorization.

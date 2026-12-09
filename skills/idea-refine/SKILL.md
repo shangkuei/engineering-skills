@@ -1,6 +1,6 @@
 ---
 name: idea-refine
-description: Refines raw ideas into sharp, actionable concepts through structured divergent and convergent thinking. Use when an idea is still vague, when you need to stress-test assumptions before committing to a plan, or when you want to expand options before converging on one. Triggers on "ideate", "refine this idea", or "stress-test my plan".
+description: Generates and compares several directions for a raw idea, then converges on one and writes a one-pager. Use when the user has a concept but not its shape yet, such as "ideate", "refine this idea", "what angles could this take", "give me variants", "explore options before committing", or choosing between possible products or features. Not for an ask whose intent is unclear (use interview-me) or a plan already drafted that needs challenging (use doubt-driven-development).
 ---
 
 # Idea Refine
@@ -12,10 +12,10 @@ Refines raw ideas into sharp, actionable concepts worth building through structu
 ## When to Use
 
 - Use when an idea is still vague and needs shaping before it can become a plan
-- Use when you need to stress-test assumptions before committing to a direction
+- Use when you need to test the assumptions behind candidate directions before choosing one
 - Use when you want to expand options before converging on one
-- Trigger phrases: "Help me refine this idea", "Ideate on [concept]", "Stress-test my plan"
-- Not for: a user who is unsure what they want at all (use `interview-me`), or a direction already chosen that needs a spec (use `spec-driven-development`)
+- Trigger phrases: "Help me refine this idea", "Ideate on [concept]", "What angles could this take?"
+- Not for: a user who is unsure what they want at all (use `interview-me`), a direction already chosen that needs a spec (use `spec-driven-development`), or a drafted plan to poke holes in (use `doubt-driven-development`)
 
 ## How It Works
 

@@ -1,0 +1,19 @@
+[
+ {"expect":"idea-refine","query":"I want to build some kind of tool that helps my team stop losing context between standups. not sure what shape it should take yet, slack bot? dashboard? something else? throw out a bunch of directions and help me narrow down to the best one"},
+ {"expect":"idea-refine","query":"ideate with me: I maintain a chezmoi dotfiles repo and want a feature that makes setting up a brand new laptop way faster. give me several variants and then help me pick one"},
+ {"expect":"idea-refine","query":"rough concept: a browser extension that summarizes PR diffs for reviewers. what are 5 different angles this could take, and which is strongest for a solo dev to build in a month?"},
+ {"expect":"idea-refine","query":"stress-test my plan for a side project, a paid newsletter about kubernetes cost optimization. I haven't decided on format, audience or cadence yet, I want to explore the options before committing to anything"},
+ {"expect":"interview-me","query":"can you build me a dashboard for our eng team? just make it good, I'll leave the details to you"},
+ {"expect":"interview-me","query":"grill me on what I actually want before we start anything. I keep saying I want to 'modernize our deploy process' but honestly I can't tell you what that means"},
+ {"expect":"interview-me","query":"my manager asked for 'better observability' in our payments service and wants a proposal by friday. I don't really know what they're after. help me figure out the real ask before we write any code or docs"},
+ {"expect":"interview-me","query":"are we sure about this? last week I asked you to rewrite our auth module in rust but now I'm not even sure why I wanted that. help me work out what I'm actually after"},
+ {"expect":"doubt-driven-development","query":"Here's my plan to move the users table from MySQL to Postgres: 1) add dual writes in the user service 2) backfill with a batch job 3) flip reads to postgres behind a flag 4) drop the mysql table a week later. Poke holes in it before I start step 1 in prod tomorrow."},
+ {"expect":"doubt-driven-development","query":"I just wrote refresh-token rotation for our auth service (src/auth/refresh.ts): each refresh issues a new token and revokes the old one. before I merge, cross-examine every assumption, I'm worried about two browser tabs refreshing at the same time"},
+ {"expect":"doubt-driven-development","query":"stress-test my plan: we're deleting the legacy billing cron and relying on the new event-driven invoicer. disable the cron friday, watch metrics over the weekend, delete the code monday. what could go wrong?"},
+ {"expect":"doubt-driven-development","query":"I decided to use optimistic locking with a version column on the inventory table instead of SELECT ... FOR UPDATE. challenge that decision hard before I commit to it, we do about 300 writes/sec on hot SKUs"},
+ {"expect":"other","query":"review this diff for bugs before I merge:\n\n-  if (user.role = 'admin') {\n+  if (user.role === 'admin' || user.isOwner) {\n     return allow();\n   }"},
+ {"expect":"other","query":"write a spec for adding CSV export to the reports page. users should pick a date range and columns, files over 50MB should be emailed instead of downloaded"},
+ {"expect":"other","query":"our github action deploy step started failing with 'Permission denied (publickey)' after I rotated the deploy key yesterday. figure out why"},
+ {"expect":"other","query":"parseDuration('1h30m') returns 90 instead of 5400 in src/time.ts. write a failing test first then fix it"},
+ {"expect":"other","query":"break SPEC.md into an ordered task list with acceptance criteria, it's the CSV export feature we agreed on yesterday"}
+]

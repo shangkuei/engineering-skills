@@ -1,6 +1,6 @@
 ---
 name: doubt-driven-development
-description: Subjects every non-trivial decision to a fresh-context adversarial review before it stands. Use when you want every assumption cross-examined before proceeding, when stress-testing a plan for hidden failure modes, when correctness matters more than speed, when working in unfamiliar code, when stakes are high (production auth, security-sensitive logic, a high-stakes migration, irreversible operations), or any time a confident output would be cheaper to verify now than to debug later.
+description: Puts a drafted plan, decision, or piece of code through a fresh-context adversarial review before it stands. Use when the user asks to poke holes in, challenge, cross-examine, or stress-test something already drafted (a migration plan, a locking strategy, auth logic, a deletion or cutover), when stakes are high (production auth, security-sensitive logic, data migration, irreversible operations), or when working in unfamiliar code where a confident answer is cheaper to verify now than to debug later. Not for exploring options before a direction exists (use idea-refine) or clarifying what the user wants (use interview-me).
 ---
 
 # Doubt-Driven Development

@@ -1,6 +1,6 @@
 ---
 name: test
-description: Run Addy’s test-driven development or Prove-It bug reproduction workflow and report verification evidence.
+description: Run test-driven development for new behavior, or the Prove-It workflow for a bug (reproduce, fix, confirm), and report verification evidence.
 disable-model-invocation: true
 ---
 

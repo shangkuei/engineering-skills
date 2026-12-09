@@ -1,6 +1,6 @@
 ---
 name: using-agent-skills
-description: Discovers and invokes agent skills. Use when starting a session, or when you need to decide which skill or workflow applies to the piece of work at hand. This is the meta-skill that governs how all other skills are discovered and invoked.
+description: Discovers and invokes agent skills. Use when unsure which skill or workflow fits the piece of work at hand, or when sequencing skills across the phases of a feature. This is the meta-skill that maps tasks and entry commands to the pack's workflows.
 ---
 
 # Using Agent Skills
@@ -36,12 +36,28 @@ Task arrives
     │   ├── Performance concerns? ────→ performance-optimization
     │   └── Accessibility concerns? ──→ accessibility-engineering
     ├── Committing/branching? ─────────→ git-workflow-and-versioning
+    ├── Drafting a PR description? ────→ prepare-pr
     ├── CI/CD pipeline work? ──────────→ ci-cd-and-automation
     ├── Deprecating/migrating? ────────→ deprecation-and-migration
     ├── Writing docs/ADRs? ───────────→ documentation-and-adrs
     ├── Adding logs/metrics/alerts? ───→ observability-and-instrumentation
-    └── Deploying/launching? ─────────→ shipping-and-launch
+    ├── Deploying/launching? ─────────→ shipping-and-launch
+    └── Adopting an upstream skill? ──→ skill-port
 ```
+
+## Entry Commands
+
+The user can start a workflow directly with these commands. Each one reads the linked skill and adds its own checkpoints; the model does not invoke them on its own.
+
+| Command | Workflow |
+|---------|----------|
+| `/spec` | spec-driven-development: a new spec or a delta spec, approved before implementation |
+| `/plan` | planning-and-task-breakdown: dependency-ordered slices with acceptance checks |
+| `/build` | incremental-implementation with test-driven-development for the next task; `/build auto` runs an approved plan; `/build pr` drafts the PR body with prepare-pr |
+| `/test` | test-driven-development, or Prove-It for a bug; browser-testing-with-devtools for browser behavior |
+| `/review` | code-review-and-quality, with security-and-hardening and performance-optimization passes |
+| `/ship` | shipping-and-launch, with specialist reviews and a go/no-go decision |
+| `/constraints` | constraint-driven-development; `check`, `guard`, and `ratchet` modes |
 
 ## Core Operating Behaviors
 
@@ -187,8 +203,10 @@ Not every task needs every skill. A bug fix might only need: `debugging-and-erro
 | Review | performance-optimization | Measure first, optimize only what matters |
 | Review | accessibility-engineering | Audit an existing interface for WCAG 2.2 AA and remediate the violations found |
 | Ship | git-workflow-and-versioning | Atomic commits, clean history |
+| Ship | prepare-pr | PR body with before-and-after evidence and merge risk |
 | Ship | ci-cd-and-automation | Automated quality gates on every change |
 | Ship | deprecation-and-migration | Remove old systems and migrate users safely |
 | Ship | documentation-and-adrs | Document the why, not just the what |
 | Ship | observability-and-instrumentation | Structured logs, RED metrics, traces, symptom-based alerts |
 | Ship | shipping-and-launch | Pre-launch checklist, monitoring, rollback plan |
+| Maintain | skill-port | Assess an upstream skill or repo for adoption into this pack |
