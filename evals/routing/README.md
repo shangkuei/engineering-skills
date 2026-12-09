@@ -17,9 +17,28 @@ python3 evals/routing/route_eval.py evals/routing/stress-test-trio.json results.
 
 The remaining miss is the vague "build me a dashboard" prompt, which the host's own Artifact tool picks up before any skill.
 
-## Comparing two revisions without touching the installed skills
+## Before-and-after check for trigger changes
 
-Make a scratch directory whose `.claude/skills/` holds one symlink per skill of the revision under test (for an old revision, `git archive <rev> skills` into a temporary folder first). Run the eval from that directory and pass `--setting-sources project` after the model id; `route_eval.py` forwards any extra arguments to `claude -p`. That flag drops user-level skills, so only the revision's skills compete.
+`routing_diff.py` does the before-and-after comparison for you. It finds every skill whose `SKILL.md` frontmatter changed between two revisions, runs each eval set here that expects one of those skills against both revisions' skills, and prints a Markdown report. Each revision's skills are copied into a scratch `.claude/skills/` and run with `--setting-sources project`, so the skills installed in `~/.claude/skills` never compete.
+
+```bash
+python3 evals/routing/routing_diff.py                      # origin/main vs your uncommitted files
+python3 evals/routing/routing_diff.py --base 0ca5823 --head HEAD --runs 1
+```
+
+It exits 1 when a set loses more than one hit (two runs of the same descriptions can differ by one), or when a changed skill has no prompts in any set. In that case, add cases that expect the skill to an existing set or a new `*.json` here. Entry skills with `disable-model-invocation: true` are skipped, since only their name invokes them.
+
+`.githooks/pre-push` runs this on every push. Git hands the hook the exact commits being pushed, so it checks each one against `origin/main` however the push was written (branches, `--tags`, `--repo`, a commit and push in one command), and reads the eval sets from that commit, so an uncommitted eval file cannot make it pass. It blocks the push with the report when the check fails or an eval run errors. Pushes with no trigger change pass without calling the API. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+For agents, the Claude Code hook in `.claude/settings.json` (`scripts/routing_eval_hook.py`) sets `core.hooksPath` on the first push in a clone that has none, such as a new remote environment. It blocks `--no-verify` or a `core.hooksPath` override on a push, and a push when `core.hooksPath` points somewhere else.
+
+The eval needs the `claude` CLI, signed in, with network access to the Claude API. Where it is missing, a push that changes a trigger is blocked with a message saying so; push that change from a machine that can run the eval. Pushes without a trigger change are unaffected. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
+
+Unit tests for the deterministic parts: `python3 -m unittest discover evals/routing`.
 
 ## review-audit.json
 
