@@ -57,7 +57,7 @@ The user can start a workflow directly with these commands. Each one reads the l
 | `/test` | test-driven-development, or Prove-It for a bug; browser-testing-with-devtools for browser behavior |
 | `/review` | code-review-and-quality, with security-and-hardening and performance-optimization passes; `/review repo [path]` audits a whole repository or path |
 | `/ship` | shipping-and-launch, with specialist reviews and a go/no-go decision |
-| `/constraints` | constraint-driven-development; `check`, `guard`, and `ratchet` modes |
+| `/constraints` | constraint-driven-development; `check`, `guard`, `ratchet`, and `correct` modes |
 
 ## Core Operating Behaviors
 

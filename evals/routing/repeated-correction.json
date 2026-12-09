@@ -1,0 +1,8 @@
+[
+ {"expect":"constraint-driven-development","query":"Agents in this repo keep importing from src/internal/ directly even though I've told them three times to use the public @app/core API. Make it stop happening."},
+ {"expect":"constraint-driven-development","query":"Every time an agent touches our migrations it forgets the down migration. I've corrected this twice this week. Can we make that mistake impossible?"},
+ {"expect":"constraint-driven-development","query":"I keep having to tell Claude not to use `any` in our TypeScript. It's already in CLAUDE.md. Fix this properly."},
+ {"expect":"constraint-driven-development","query":"Set up constraints for this new Next.js project. I care about coverage and accessibility."},
+ {"expect":"not:constraint-driven-development","query":"Add our naming conventions and test commands to CLAUDE.md so new agent sessions pick them up."},
+ {"expect":"not:constraint-driven-development","query":"eslint fails with no-unused-vars in src/api/user.ts after my last change. Fix it."}
+]

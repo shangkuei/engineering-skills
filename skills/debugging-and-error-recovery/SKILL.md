@@ -137,6 +137,10 @@ Root cause fix (good):
 
 Ask: "Why does this happen?" until you reach the actual cause, not just where it manifests.
 
+**Is the triggering state legitimate?** Before adding a guard, retry, clamp, or `catch`, decide whether the state that caused the symptom should be possible. If it should, handle it where the code broke. If it should never exist, a guard there hides the bug, so find what produced the state and fix that.
+
+**Attack the premise after two failed fixes.** When two fixes that rest on the same assumption fail the same check, stop fixing. Write the assumption down in one sentence ("the cache is stale", "the request reaches the handler"), then make one observation that would come out differently if it were false, such as a log, a breakpoint, or which inputs fail and which pass. A probe you will revert counts as an observation, not a fix. Don't write a third fix until that observation is in. If the premise is wrong, look at what the failures share that it didn't predict.
+
 ### Step 5: Guard Against Recurrence
 
 Write a test that catches this specific failure:
