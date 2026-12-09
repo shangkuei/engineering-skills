@@ -112,6 +112,8 @@ SIMPLICITY CHECK:
 
 Three similar lines of code is better than a premature abstraction. Implement the naive, obviously-correct version first. Optimize only after correctness is proven with tests.
 
+When you knowingly take a shortcut with a known limit, mark it with a one-line comment in the form `shortcut: <the limit>, <when to upgrade>`, for example `# shortcut: in-memory cache, single process only; move to Redis before running more than one worker`. Reviews treat a marked shortcut as a decision, and a repository audit lists all of them as a debt ledger.
+
 ### Rule 0.5: Scope Discipline
 
 Touch only what the task requires.
