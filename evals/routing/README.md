@@ -28,7 +28,13 @@ python3 evals/routing/routing_diff.py --base 0ca5823 --head HEAD --runs 1
 
 It exits 1 when a set loses more than one hit (two runs of the same descriptions can differ by one), or when a changed skill has no prompts in any set. In that case, add cases that expect the skill to an existing set or a new `*.json` here. Entry skills with `disable-model-invocation: true` are skipped, since only their name invokes them.
 
-In Claude Code, the project hook in `.claude/settings.json` runs this automatically. Before an agent runs `git push`, `scripts/routing_eval_hook.py` compares `origin/main` with each commit the push sends (`HEAD`, or the branches the refspecs name; `--all`, `--mirror` and `--tags` are refused) and blocks the push with the report when the check fails. For a commit, the eval sets are read from that commit too, so an uncommitted eval file cannot make it pass. It also blocks when an eval run errors (for example an auth or API failure), and when `git push` shares one Bash call with another git command such as `git commit`, because the hook runs before the call and would check the old `HEAD`. Pushes with no trigger change pass without calling the API. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
+`.githooks/pre-push` runs this on every push. Git hands the hook the exact commits being pushed, so it checks each one against `origin/main` however the push was written (branches, `--tags`, `--repo`, a commit and push in one command), and reads the eval sets from that commit, so an uncommitted eval file cannot make it pass. It blocks the push with the report when the check fails or an eval run errors. Pushes with no trigger change pass without calling the API. Enable it once per clone:
+
+```bash
+git config core.hooksPath .githooks
+```
+
+For agents, the Claude Code hook in `.claude/settings.json` (`scripts/routing_eval_hook.py`) blocks a push when the pre-push hook is not enabled, and blocks `--no-verify` or a `core.hooksPath` override on a push. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
 
 Unit tests for the deterministic parts: `python3 -m unittest discover evals/routing`.
 
