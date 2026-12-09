@@ -22,7 +22,7 @@ Check that the inventory accounts for every skill before prioritizing. Put a lon
 ## Discuss one decision
 
 - **Merge into an existing workflow.** Name the owning entry skill and the exact skill or reference to change. Give the idea to keep, the current gap, the expected improvement, and one representative check.
-- **Propose a new skill.** If a useful workflow has no fit, ask whether to add it. Name its distinct trigger and which top-level entry should route to it, such as build, plan, review, or ship. Give it a separate public entry only when the user wants one.
+- **Propose a new skill.** If a useful workflow has no fit, ask whether to add it. Name its distinct trigger and which top-level entry should route to it, such as build, plan, review, or launch. Give it a separate public entry only when the user wants one.
 - **Skip an overlap.** Show where the current pack already handles the idea. Explain what extra behavior would justify revisiting it.
 
 After sharing the full repository inventory, highlight the most promising options. For each recommendation give the source link, idea, destination, and improvement. Ask one meaningful question about which idea to adopt or whether to add a distinct skill. Wait for the choice. Treat a source URL alone as a request to assess and discuss.

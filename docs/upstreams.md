@@ -7,7 +7,7 @@ Source pinned to [57d90c8](https://github.com/addyosmani/agent-skills/tree/57d90
 | Source | Destination | Behavior adopted |
 | --- | --- | --- |
 | Agents and original skills | [agents](../agents) and [skills](../skills) | Imported as the pack's baseline. |
-| Commands | [build](../skills/build/SKILL.md), [constraints](../skills/constraints/SKILL.md), [plan](../skills/plan/SKILL.md), [review](../skills/review/SKILL.md), [ship](../skills/ship/SKILL.md), [spec](../skills/spec/SKILL.md), [test](../skills/test/SKILL.md) | Rewritten as directly invocable entry skills that link the original workflows and agents. |
+| Commands | [build](../skills/build/SKILL.md), [constraints](../skills/constraints/SKILL.md), [plan](../skills/plan/SKILL.md), [review](../skills/review/SKILL.md), [launch](../skills/launch/SKILL.md), [spec](../skills/spec/SKILL.md), [test](../skills/test/SKILL.md) | Rewritten as directly invocable entry skills that link the original workflows and agents. Addy's `/ship` is named `launch` here so it does not clash with Claude Code's built-in `/ship`. |
 
 ## Matt Pocock skills
 

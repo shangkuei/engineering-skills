@@ -1,5 +1,5 @@
 ---
-name: ship
+name: launch
 description: Run launch checks and combine code, security, and test specialist reviews into a go/no-go decision with rollback steps.
 disable-model-invocation: true
 ---
