@@ -39,7 +39,12 @@ class Guard(unittest.TestCase):
 
     def test_bypasses_are_blocked(self):
         # Without these, an agent could publish a trigger change the pre-push hook never saw.
-        for cmd in ["git push --no-verify", "git -c core.hooksPath=/dev/null push", "(git push --no-verify origin x)"]:
+        # Git option names and config keys are case- and prefix-flexible, so each class of bypass is matched whole.
+        for cmd in ["git push --no-verify", "git -c core.hooksPath=/dev/null push", "(git push --no-verify origin x)",
+                    "git -c core.hookspath=/dev/null push", "git -c CORE.HOOKSPATH=x PUSH", "git push --no-verif",
+                    "GIT_CONFIG_PARAMETERS=\"'core.hookspath'='/x'\" git push",
+                    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push",
+                    "git --config-env=core.hooksPath=H push"]:
             self.assertIn("Do not skip", guard.check(cmd, ".githooks"), cmd)
 
 if __name__ == "__main__":

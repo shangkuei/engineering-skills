@@ -2,21 +2,30 @@
 """Claude Code PreToolUse hook: keep an agent's `git push` going through the pre-push routing eval.
 
 The real check is `.githooks/pre-push`, which git runs with the exact commits being pushed.
-This hook enables it in a fresh clone (a new remote environment, say) and blocks the ways an
-agent could skip it: --no-verify, a core.hooksPath override, or hooksPath set to something else. It matches substrings on purpose,
-so it never has to parse shell or git syntax. Exit 2 blocks the call and shows stderr to the agent.
+This hook enables it in a fresh clone (a new remote environment, say) and blocks a push that
+skips it. It is a guard against an agent skipping the eval by habit, not a security boundary.
+
+It matches whole classes of bypass on the lowercased command instead of parsing shell or git
+syntax, because git option names, config keys and abbreviations are case- and prefix-flexible:
+  --no-v...          --no-verify and its abbreviations
+  hookspath          any core.hooksPath override, in any case
+  --config-env       config taken from an environment variable
+  git_config         GIT_CONFIG_PARAMETERS, GIT_CONFIG_COUNT/KEY_n/VALUE_n, GIT_CONFIG_GLOBAL
+Exit 2 blocks the call and shows stderr to the agent.
 """
 import json, os, subprocess, sys
 
 HOOKS_PATH = ".githooks"
-BYPASS_MARKERS = ("--no-verify", "hooksPath")
+BYPASS_MARKERS = ("--no-v", "hookspath", "--config-env", "git_config")
 
 def check(command, hooks_path):
     """An error message when this command could push without the routing eval, else None."""
-    if "push" not in command:
+    lowered = command.lower()
+    if "push" not in lowered:
         return None
-    if any(m in command for m in BYPASS_MARKERS):
-        return ("Do not skip the routing eval pre-push hook (no --no-verify or core.hooksPath override). "
+    if any(m in lowered for m in BYPASS_MARKERS):
+        return ("Do not skip the routing eval pre-push hook (no --no-verify, hooksPath override or GIT_CONFIG_* "
+                "in a push). "
                 "If it blocks the push, fix what its report says.")
     if hooks_path != HOOKS_PATH:
         return (f"core.hooksPath is `{hooks_path}`, so the routing eval pre-push hook will not run. "
@@ -36,7 +45,7 @@ def main():
     root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     hooks_path = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=root,
                                 capture_output=True, text=True).stdout.strip()
-    if "push" in command:
+    if "push" in command.lower():
         hooks_path = enable_if_unset(root, hooks_path)
     error = check(command, hooks_path)
     if error:
