@@ -45,6 +45,8 @@ class PushSources(unittest.TestCase):
     def test_delete_sends_nothing_and_all_is_refused(self):
         self.assertEqual(self.sources("git push origin :old"), [])
         self.assertIsNone(self.sources("git push --all origin"))
+        # Tags can point at commits on other branches, so --tags cannot be checked through HEAD.
+        self.assertIsNone(self.sources("git push --tags origin"))
 
 if __name__ == "__main__":
     unittest.main()

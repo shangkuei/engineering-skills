@@ -12,7 +12,7 @@ GIT_OPTS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
 # `git push` options that take their value as the next word.
 PUSH_OPTS_WITH_VALUE = {"-o", "--push-option", "--repo", "--receive-pack", "--exec"}
 # Push modes that send more than the refspecs name; ask for one branch at a time instead.
-PUSH_ALL_OPTS = {"--all", "--branches", "--mirror"}
+PUSH_ALL_OPTS = {"--all", "--branches", "--mirror", "--tags"}
 # Words that can precede a command inside a group or compound statement.
 PREFIX_WORDS = {"{", "}", "!", "time", "exec", "then", "do", "else", "elif", "if", "while", "until"}
 OPERATOR_CHARS = ";&|()\n"
@@ -98,7 +98,7 @@ def main():
     root = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
     sources = push_sources(args)
     if sources is None:
-        return block("Push one branch at a time (no --all or --mirror) so the routing eval hook knows what to check.")
+        return block("Push one branch at a time (no --all, --mirror or --tags) so the routing eval hook knows what to check.")
     for src in sources:
         rev = resolve(src, root)
         if rev is None:
