@@ -140,6 +140,12 @@ def main(argv=None):
     covered = {it["expect"] for items in sets.values() for it in items}
     uncovered = sorted(routable - covered)
 
+    if sets and shutil.which("claude") is None:
+        print("The routing eval needs the `claude` CLI, signed in, with network access to the Claude API, "
+              "and it is not on PATH here. This environment cannot check the trigger change "
+              f"({', '.join(sorted(routable))}); push it from a machine that can run the eval.", file=sys.stderr)
+        return 2
+
     results, details, failures = {}, [], []
     with tempfile.TemporaryDirectory(prefix="routing-diff-") as tmp:
         base_dir = materialize(base, os.path.join(tmp, "base"))

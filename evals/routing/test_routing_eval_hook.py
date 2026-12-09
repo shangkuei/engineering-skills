@@ -34,7 +34,8 @@ class Guard(unittest.TestCase):
 
     def test_push_needs_the_hook_enabled(self):
         self.assertIsNone(guard.check("git push origin feature", ".githooks"))
-        self.assertIn("not enabled", guard.check("git push", ""))
+        # A hooksPath someone set on purpose is theirs to change, so the guard blocks instead of overriding it.
+        self.assertIn("will not run", guard.check("git push", "/custom/hooks"))
 
     def test_bypasses_are_blocked(self):
         # Without these, an agent could publish a trigger change the pre-push hook never saw.
