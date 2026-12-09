@@ -31,3 +31,15 @@ Checks the "audit a whole codebase" trigger added to `code-review-and-quality` i
 | 2026-12-09 | After the ponytail port, 2 runs, Sonnet | 5/16. The two codebase-audit prompts reached `code-review-and-quality` 3/4. Accessibility held at 2/2. The login-handler security prompt fell from 1/2 to 0/2, with both runs starting in `Bash`. No prompt routed to a wrong skill. |
 
 On the trio set, the one-point drop came from two `doubt-driven-development` prompts that answered without a skill in this single run. The changed descriptions do not touch those skills. Treat the drop as run-to-run noise until a multi-run comparison says otherwise.
+
+## repeated-correction.json
+
+Checks the repeated-correction trigger added to `constraint-driven-development` in the pstack port. Sonnet, 2 runs per prompt. The first four prompts should route to `constraint-driven-development`; the last two must not.
+
+| Date | Descriptions | Repeated-correction prompts | Set-up control | Adjacent controls | Total |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-09 | origin/main (5ebe9b0) | 0/6 | 2/2 | 4/4 | 6/12 |
+| 2026-12-09 | pstack port, trigger appended to the "Use when" list | 1/6 | 2/2 | 4/4 | 7/12 |
+| 2026-12-09 | pstack port, also named in the description's first sentence | 6/6 | 2/2 | 4/4 | 12/12 |
+
+Misses went straight to Bash with no skill. Putting the behavior in the first sentence, not only in the trigger list, is what moved routing.

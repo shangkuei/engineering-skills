@@ -1,6 +1,6 @@
 ---
 name: constraint-driven-development
-description: Establishes a project's quality bar as a written contract in CONSTRAINTS.md and stops agents quietly lowering it. Use when no quality bar is written down, when the user says "set up constraints" or "define our standards", when they want dimensions such as accessibility, web performance, or coverage enforced, when an agent keeps silencing checks or skipping tests to get to green (new @ts-ignore or eslint-disable, deleted assertions, thresholds edited down), or when you need a sane default threshold.
+description: Establishes a project's quality bar as a written contract in CONSTRAINTS.md, stops agents quietly lowering it, and turns a mistake agents keep repeating into a check that makes it impossible. Use when no quality bar is written down, when the user says "set up constraints" or "define our standards", when they want dimensions such as accessibility, web performance, or coverage enforced, when an agent keeps silencing checks or skipping tests to get to green (new @ts-ignore or eslint-disable, deleted assertions, thresholds edited down), when the user has corrected agents for the same mistake more than once and a rules-file line hasn't worked, or when you need a sane default threshold.
 ---
 
 # Constraint-Driven Development
