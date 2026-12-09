@@ -17,9 +17,20 @@ python3 evals/routing/route_eval.py evals/routing/stress-test-trio.json results.
 
 The remaining miss is the vague "build me a dashboard" prompt, which the host's own Artifact tool picks up before any skill.
 
-## Comparing two revisions without touching the installed skills
+## Before-and-after check for trigger changes
 
-Make a scratch directory whose `.claude/skills/` holds one symlink per skill of the revision under test (for an old revision, `git archive <rev> skills` into a temporary folder first). Run the eval from that directory and pass `--setting-sources project` after the model id; `route_eval.py` forwards any extra arguments to `claude -p`. That flag drops user-level skills, so only the revision's skills compete.
+`routing_diff.py` does the before-and-after comparison for you. It finds every skill whose `SKILL.md` frontmatter changed between two revisions, runs each eval set here that expects one of those skills against both revisions' skills, and prints a Markdown report. Each revision's skills are copied into a scratch `.claude/skills/` and run with `--setting-sources project`, so the skills installed in `~/.claude/skills` never compete.
+
+```bash
+python3 evals/routing/routing_diff.py                      # origin/main vs your uncommitted files
+python3 evals/routing/routing_diff.py --base 0ca5823 --head HEAD --runs 1
+```
+
+It exits 1 when a set loses more than one hit (two runs of the same descriptions can differ by one), or when a changed skill has no prompts in any set. In that case, add cases that expect the skill to an existing set or a new `*.json` here. Entry skills with `disable-model-invocation: true` are skipped, since only their name invokes them.
+
+The `Routing eval` GitHub Action runs this on every PR that touches a `SKILL.md` or this folder and posts the report as a PR comment. It needs an `ANTHROPIC_API_KEY` repository secret; without one it warns and skips. Set the `ROUTING_EVAL_MODEL` repository variable to change the model from `sonnet`.
+
+Unit tests for the deterministic parts: `python3 -m unittest discover evals/routing`.
 
 ## review-audit.json
 
