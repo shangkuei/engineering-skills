@@ -1,0 +1,17 @@
+---
+name: review
+description: Review proposed changes across correctness, readability, architecture, security, and performance.
+disable-model-invocation: true
+---
+
+# Review the change
+
+Read [code-review-and-quality](../code-review-and-quality/SKILL.md). Use the requested comparison. If none was specified, review staged changes when present, otherwise review the latest commit. Read the affected code, tests, and spec.
+
+1. Review correctness, including edge cases and adequacy of tests.
+2. Review readability and consistency with repository conventions.
+3. Review architecture, including boundaries and abstractions.
+4. Review security defensively using [security and hardening](../security-and-hardening/SKILL.md).
+5. Review performance using [performance optimization](../performance-optimization/SKILL.md) where applicable.
+
+Report verified locations and a concrete fix for actionable findings. Use the Addy severity categories Critical, Required, Optional, and Nit. Apply fixes or post review comments only within the user’s authorization.
