@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/routing-eval-hook.sh",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/routing_eval_hook.py",
             "timeout": 900
           }
         ]

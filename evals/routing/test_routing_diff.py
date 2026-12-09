@@ -55,6 +55,12 @@ class Selection(unittest.TestCase):
                 {"query": "q2", "expect": "b", "got": ["c"], "hits": 0}]
         self.assertEqual(routing_diff.compare(base, head), [("q2", "b", ["b"], ["c"], -1)])
 
+class Failures(unittest.TestCase):
+    def test_errors_and_timeouts_are_failures_not_misses(self):
+        # An auth error on both sides scores 0 vs 0; it must fail rather than pass as "no regression".
+        outs = [{"query": "q", "got": ["error:Invalid API key", "timeout", "none(tool:Bash)", "a"]}]
+        self.assertEqual([g for _, g in routing_diff.failed_runs(outs)], ["error:Invalid API key", "timeout"])
+
 class Hits(unittest.TestCase):
     def test_other_fails_only_when_a_competing_skill_is_picked(self):
         competitors = {"idea-refine", "interview-me"}

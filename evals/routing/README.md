@@ -28,7 +28,7 @@ python3 evals/routing/routing_diff.py --base 0ca5823 --head HEAD --runs 1
 
 It exits 1 when a set loses more than one hit (two runs of the same descriptions can differ by one), or when a changed skill has no prompts in any set. In that case, add cases that expect the skill to an existing set or a new `*.json` here. Entry skills with `disable-model-invocation: true` are skipped, since only their name invokes them.
 
-In Claude Code, the project hook in `.claude/settings.json` runs this automatically. Before an agent runs `git push`, `scripts/routing-eval-hook.sh` compares `origin/main` with `HEAD` and blocks the push with the report when the check fails. Pushes with no trigger change pass without calling the API. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
+In Claude Code, the project hook in `.claude/settings.json` runs this automatically. Before an agent runs `git push`, `scripts/routing_eval_hook.py` compares `origin/main` with `HEAD` and blocks the push with the report when the check fails. It also blocks when an eval run errors (for example an auth or API failure), and when `git push` shares one Bash call with another git command such as `git commit`, because the hook runs before the call and would check the old `HEAD`. Pushes with no trigger change pass without calling the API. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
 
 Unit tests for the deterministic parts: `python3 -m unittest discover evals/routing`.
 

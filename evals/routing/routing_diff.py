@@ -7,7 +7,8 @@ scratch `.claude/skills/` and run with `--setting-sources project`, so the
 skills installed in ~/.claude/skills never compete.
 
 Exit status: 0 when nothing regressed, 1 when a set lost more than the
-tolerance or a changed skill has no eval prompts, 2 on a usage or git error.
+tolerance or a changed skill has no eval prompts, 2 when git or an eval run
+failed (an auth or API error must not pass as a clean comparison).
 """
 import argparse, glob, io, json, os, shutil, subprocess, sys, tarfile, tempfile
 
@@ -80,6 +81,10 @@ def compare(base_out, head_out):
     return [(b["query"], b["expect"], b["got"], h["got"], h["hits"] - b["hits"])
             for b, h in zip(base_out, head_out) if b["hits"] != h["hits"]]
 
+def failed_runs(outs):
+    """Runs that never reached routing (auth, API or timeout), as (query, result)."""
+    return [(o["query"], g) for o in outs for g in o["got"] if g == "timeout" or g.startswith("error:")]
+
 def report(base, head, changed, uncovered, results, runs, model, tolerance):
     lines = ["## Routing eval: before and after", "",
              f"Base `{base}` vs head `{head}`, model `{model}`, {runs} run(s) per prompt.", "",
@@ -125,7 +130,7 @@ def main(argv=None):
     covered = {it["expect"] for items in sets.values() for it in items}
     uncovered = sorted(routable - covered)
 
-    results, details = {}, []
+    results, details, failures = {}, [], []
     with tempfile.TemporaryDirectory(prefix="routing-diff-") as tmp:
         base_dir = materialize(base, os.path.join(tmp, "base"))
         head_dir = materialize(args.head, os.path.join(tmp, "head"))
@@ -133,10 +138,17 @@ def main(argv=None):
             print(f"Running {path} on base and head ...", file=sys.stderr)
             b = route_eval.run(items, args.runs, args.model, base_dir)
             h = route_eval.run(items, args.runs, args.model, head_dir)
+            failures += failed_runs(b) + failed_runs(h)
             n = len(items) * args.runs
             results[path] = (sum(o["hits"] for o in b), sum(o["hits"] for o in h), n)
             for q, exp, bg, hg, d in compare(b, h):
                 details.append(f"| {d:+d} | `{exp}` | {', '.join(bg)} | {', '.join(hg)} | {q[:80]} |")
+
+    if failures:
+        print(f"{len(failures)} eval run(s) failed before routing, so the comparison is not valid:", file=sys.stderr)
+        for q, g in failures[:5]:
+            print(f"  {g[:120]}  ({q[:50]})", file=sys.stderr)
+        return 2
 
     lines = report(args.base, args.head, sorted(routable), uncovered, results, args.runs, args.model, args.tolerance)
     if details:

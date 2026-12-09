@@ -13,7 +13,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
 | `docs/licenses/` | License texts of upstream sources other than the baseline, which is in `LICENSE`. |
 | `evals/routing/` | Routing eval: which skill `claude -p` picks first for each prompt. `routing_diff.py` compares two revisions for the skills whose trigger changed. |
-| `scripts/routing-eval-hook.sh` | Claude Code `PreToolUse` hook, set in `.claude/settings.json`, that runs `routing_diff.py` before `git push`. |
+| `scripts/routing_eval_hook.py` | Claude Code `PreToolUse` hook, set in `.claude/settings.json`, that runs `routing_diff.py` before `git push`. |
 | `scripts/check-shared-refs.sh` | Fails when the copies of a shared reference differ. |
 
 ## Editing skills
