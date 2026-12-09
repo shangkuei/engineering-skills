@@ -13,13 +13,13 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
 | `docs/licenses/` | License texts of upstream sources other than the baseline, which is in `LICENSE`. |
 | `evals/routing/` | Routing eval: which skill `claude -p` picks first for each prompt. `routing_diff.py` compares two revisions for the skills whose trigger changed. |
-| `.github/workflows/routing-eval.yml` | PR check that runs `routing_diff.py` and comments the before-and-after. |
+| `scripts/routing-eval-hook.sh` | Claude Code `PreToolUse` hook, set in `.claude/settings.json`, that runs `routing_diff.py` before `git push`. |
 | `scripts/check-shared-refs.sh` | Fails when the copies of a shared reference differ. |
 
 ## Editing skills
 
 - **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `ship`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
-- **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The `Routing eval` PR check runs the same comparison and fails when a changed skill has no eval prompts.
+- **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. A project hook runs the same comparison before an agent's `git push` and blocks the push when routing regresses or a changed skill has no eval prompts.
 - **Keep each skill self-contained.** A skill must work when it is installed alone, which is why shared references are copied, not linked. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
 - When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
 
