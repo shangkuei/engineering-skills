@@ -1,10 +1,12 @@
 ---
 name: review
-description: Review proposed changes across correctness, readability, architecture, security, and performance.
+description: Review proposed changes across correctness, readability, architecture, security, and performance, or audit a whole repository or path with repo.
 disable-model-invocation: true
 ---
 
 # Review the change
+
+When the first argument is `repo`, read [code-review-and-quality](../code-review-and-quality/SKILL.md) and its [repo-audit](../code-review-and-quality/references/repo-audit.md) reference from this pack, using the real path of this file if installed through a symlink. Audit the path given after `repo`, or the whole repository when none is given. Return that report, change no code, and end this invocation.
 
 Read [code-review-and-quality](../code-review-and-quality/SKILL.md). Use the requested comparison. If none was specified, review staged changes when present, otherwise review the latest commit. Read the affected code, tests, and spec.
 

@@ -1,6 +1,6 @@
 ---
 name: code-review-and-quality
-description: Conducts multi-axis code review. Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff or a pull request, even when the diff is pasted inline and the review looks quick to do from reading it.
+description: Conducts multi-axis code review. Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff or a pull request, even when the diff is pasted inline and the review looks quick to do from reading it. Use when asked to audit a whole codebase, repository, or package for bugs, risk, and code that should not exist.
 ---
 
 # Code Review and Quality
@@ -18,6 +18,7 @@ Multi-dimensional code review with quality gates. Every change gets reviewed bef
 - When another agent or model produced code you need to evaluate
 - When refactoring existing code
 - After any bug fix (review both the fix and the regression test)
+- When auditing a whole repository or path rather than a change: follow [references/repo-audit.md](references/repo-audit.md)
 
 ## The Five-Axis Review
 
@@ -183,7 +184,7 @@ Report both results independently, even when one has no findings or lacks a sour
 
 ### Step 5: Categorize Findings
 
-Before reporting a finding, check it against the callers, guards and tests that reach the changed code, and drop it if they rule it out. Label defects that already exist in the base separately from regressions this change introduces. Zero findings is a valid result; do not invent one.
+Before reporting a finding, check it against the callers, guards and tests that reach the changed code, and drop it if they rule it out. Label defects that already exist in the base separately from regressions this change introduces. Zero findings is a valid result; do not invent one. A `shortcut:` comment that names its limit is a recorded decision, not a finding, unless the expected load already crosses that limit.
 
 Label every comment with its severity so the author knows what's required vs optional:
 
