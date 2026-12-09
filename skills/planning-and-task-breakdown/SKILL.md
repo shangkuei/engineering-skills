@@ -74,7 +74,15 @@ Task 3: User can create a task (task schema + API + UI for creation)
 Task 4: User can view task list (query + API + UI for list view)
 ```
 
-Each vertical slice delivers working, testable functionality.
+Each vertical slice delivers working, testable functionality. Give it a verification step that demonstrates the complete path and record only the dependencies that genuinely block it.
+
+For a wide mechanical refactor where the old interface or schema prevents green migration batches, use [deprecation-and-migration](../deprecation-and-migration/SKILL.md) to plan an expand–contract sequence:
+
+1. Expand the interface or schema so both forms work.
+2. Migrate callers in independently verifiable batches. Each batch depends on the expansion and any other batch it truly needs.
+3. Remove the old form after every migration batch passes and verification shows no remaining callers.
+
+If a batch cannot be verified on its own, group the inseparable changes behind an integration checkpoint. State where the first green verification is expected and what will be checked there.
 
 ### Step 4: Write Tasks
 
@@ -159,9 +167,9 @@ The same rule applies to an external task list target: never bulk-close or delet
 The task list target is where tasks and checkpoints are recorded. It is defined once, here; every other reference in this skill defers to it.
 
 - **Default: a checklist-style markdown file at `tasks/todo.md`.** This is the convention the `/build` command and other downstream tooling expect. Use it unless the project says otherwise.
-- **External tracker:** if the project's agent rules (`CLAUDE.md`, `AGENTS.md`, etc.) or the user designate an issue tracker (e.g. GitHub Issues, Jira, Linear, `bd`/beads), create one tracker item per task instead of writing `tasks/todo.md`. Map the Step 4 structure onto the tracker's fields: acceptance criteria and verification steps in the item body, dependencies via the tracker's linking mechanism (`bd dep add`, "blocked by", etc.). Record Step 5 checkpoints as tracker items too, or as a checklist in the plan document if the tracker has no natural equivalent.
+- **External tracker:** if the project's agent rules (`CLAUDE.md`, `AGENTS.md`, etc.) or the user designate an issue tracker (e.g. GitHub Issues, Jira, Linear, `bd`/beads), use it as the task list target. When publication is authorized, create one tracker item per task instead of writing `tasks/todo.md`. Map the Step 4 structure onto the tracker's fields: acceptance criteria and verification steps in the item body, dependencies via the tracker's linking mechanism (`bd dep add`, "blocked by", etc.). Record Step 5 checkpoints as tracker items too, or as a checklist in the plan document if the tracker has no natural equivalent. If publication is pending, present the plan and any requested ticket drafts for review.
 
-When using an external tracker, note it in `tasks/plan.md` (e.g. "Tasks tracked in Linear project FOO") so downstream steps and future sessions know where to look, and keep the plan document's Task List section as an ordered index of tracker item IDs or links rather than a duplicate checklist.
+When using an external tracker, note it in `tasks/plan.md` (e.g. "Tasks tracked in Linear project FOO") so downstream steps and future sessions know where to look, and list the tasks in plan order. Link the tracker items once they exist.
 
 ## Plan Document Template
 

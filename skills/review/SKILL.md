@@ -14,4 +14,6 @@ Read [code-review-and-quality](../code-review-and-quality/SKILL.md). Use the req
 4. Review security defensively using [security and hardening](../security-and-hardening/SKILL.md).
 5. Review performance using [performance optimization](../performance-optimization/SKILL.md) where applicable.
 
+Also run the base skill's separate standards and spec checks, and report each result on its own, including when one has no findings or no source.
+
 Report verified locations and a concrete fix for actionable findings. Use the Addy severity categories Critical, Required, Optional, and Nit. Apply fixes or post review comments only within the user’s authorization.

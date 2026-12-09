@@ -141,13 +141,9 @@ Every change needs a description that stands alone in version control history.
 
 ### Step 1: Understand the Context
 
-Before looking at code, understand the intent:
+Pin the comparison scope from the request or calling workflow. For a PR, record its base and head. For a branch comparison, resolve the requested ref and identify the merge base when applicable. Use that same diff in both checks below. Record which files or hunks were supplied when only a pasted diff is available.
 
-```
-- What is this change trying to accomplish?
-- What spec or task does it implement?
-- What is the expected behavior change?
-```
+Find the source of intent in the linked issue, accepted spec, task, or explicit user requirements. Record the source or report that spec conformance could not be assessed. Locate the coding standards that apply to the changed paths, including relevant repo or directory instructions, `CONTRIBUTING.md`, and `CODING_STANDARDS.md` when present.
 
 ### Step 2: Review the Tests First
 
@@ -161,7 +157,9 @@ Tests reveal intent and coverage:
 - Would the tests catch a regression if the code changed?
 ```
 
-Answer the last question by experiment, not by reading. Invert one condition the change adds (drop a negation, swap `&&` for `||`), run the suite, then restore the file from a copy. A mutation that stays green is a finding: name the test case that is missing. For a project-wide mutation score, see `constraint-driven-development`.
+When the reviewed ref can be tested in isolation, answer the last question with a mutation experiment. Invert one condition the change adds, run the suite, and restore the file from a copy. If the mutation stays green, name the missing test case. For a project-wide mutation score, see `constraint-driven-development`.
+
+If the experiment cannot run, mark it as unrun and distinguish static coverage findings from observed test results.
 
 ### Step 3: Review the Implementation
 
@@ -176,7 +174,14 @@ For each file changed:
 5. Performance: Any bottlenecks?
 ```
 
-### Step 4: Categorize Findings
+### Step 4: Check Standards and Spec separately
+
+- **Standards.** Check the diff against the applicable rules. Cite the rule and the affected location. Treat general design heuristics as judgment calls and defer to documented repo conventions.
+- **Spec.** Trace acceptance criteria to implementation and verification. Cite the requirement for omissions, partial behavior, and out-of-scope changes. Check the affected callers and tests when the evidence extends beyond the diff.
+
+Report both results independently, even when one has no findings or lacks a source. Report a finding shared by both checks once and cross-reference it. Use the same evidence and severity rules as the five-axis review.
+
+### Step 5: Categorize Findings
 
 Before reporting a finding, check it against the callers, guards and tests that reach the changed code, and drop it if they rule it out. Label defects that already exist in the base separately from regressions this change introduces. Zero findings is a valid result; do not invent one.
 
@@ -184,7 +189,7 @@ Label every comment with its severity so the author knows what's required vs opt
 
 | Prefix | Meaning | Author Action |
 |--------|---------|---------------|
-| *(no prefix)* | Required change | Must address before merge |
+| **Required** (or no prefix for inline comments) | Required change | Must address before merge |
 | **Critical:** | Blocks merge | Security vulnerability, data loss, broken functionality |
 | **Nit:** | Minor, optional | Author may ignore — formatting, style preferences |
 | **Optional:** / **Consider:** | Suggestion | Worth considering but not required |
@@ -194,7 +199,7 @@ This prevents authors from treating all feedback as mandatory and wasting time o
 
 **Lead with what matters.** Order findings by leverage: correctness and security first, then structural regressions and missed simplifications, then everything else. Don't bury a real issue under cosmetic nits — a few high-conviction comments beat a long list. If you have one structural problem and ten nits, the structural problem *is* the review.
 
-### Step 5: Verify the Verification
+### Step 6: Verify the Verification
 
 Check the author's verification story:
 

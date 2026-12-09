@@ -1,10 +1,12 @@
 ---
 name: build
-description: Build the next pending task, or run an approved plan in order when invoked with auto or all.
+description: Build the next pending task, run an approved plan with auto or all, or prepare a pull request body with pr.
 disable-model-invocation: true
 ---
 
 # Build incrementally
+
+When the first argument is `pr`, read [prepare-pr](../prepare-pr/SKILL.md) from this pack using the real path of this file if installed through a symlink. Return the PR draft from that workflow and end this invocation.
 
 Read [incremental-implementation](../incremental-implementation/SKILL.md) and [test-driven-development](../test-driven-development/SKILL.md).
 

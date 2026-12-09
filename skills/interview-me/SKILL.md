@@ -35,6 +35,12 @@ Apply this skill when:
 
 This skill needs a live, responsive user. **Do not invoke in non-interactive contexts** like CI pipelines, scheduled runs, `/loop`, or autonomous-loop. If you're in one of those and the ask is underspecified, flag that as a blocker for the user instead of guessing.
 
+## Ground a repository interview in its docs
+
+For an interview about an existing codebase, read the relevant glossary, ADRs, and code. Follow the project's domain guide or glossary map when present. Check claims you can answer from code or docs yourself. Bring conflicting terminology or behavior to the user with a concrete scenario and your proposed interpretation.
+
+Capture agreed terms in the project's glossary when authorized. Use its existing location, or create a glossary when the user approves recording the first term. For a significant trade-off that is costly to reverse and would be hard to explain later, offer an ADR using [documentation-and-adrs](../documentation-and-adrs/SKILL.md). Keep implementation decisions in the ADR and domain definitions in the glossary. Make approved doc edits during the interview or in a later turn if requested. The confirmation turn still stops at Step 6.
+
 ## The Process
 
 ### Step 1: Hypothesize, with a confidence number

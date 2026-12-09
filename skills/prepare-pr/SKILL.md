@@ -1,0 +1,14 @@
+---
+name: prepare-pr
+description: Draft a pull request body from the intended Git comparison, with before-and-after evidence and the impact and reversibility of merging. Use for build pr or when asked to draft a PR description.
+---
+
+# Prepare a pull request
+
+Use the requested base and head, or read them from the existing PR if one was supplied. Resolve both before drafting. For a new PR with no specified base, use the project's documented target or default branch if it is clear. Review the full branch diff from the merge base and record the refs. If the comparison is unavailable, identify what is missing and attribute any supplied diff or results to their source. Use the project's PR template when present and map the following material into its sections.
+
+- **Summary.** Explain what changed and why using the project's terminology. Use a small diagram, call tree, or diff sketch if it makes the change easier to understand.
+- **Evidence.** Pair the observed before and after on the same behavior, using screenshots, test output, or measurements as appropriate. Identify the check or link the artifact. If a side was unavailable or a check went unrun, say so. Include any verification limits relevant to merging.
+- **Merge risk.** Name the affected users, callers, or data. State what reverting recovers and identify any effects that require a migration, restore, or separate remediation.
+
+Return the PR body. Open or update a PR only when the user authorized that action. Follow the project's publishing workflow.
