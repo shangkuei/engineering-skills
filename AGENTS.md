@@ -115,10 +115,11 @@ Every squash merge moves `main` and leaves the other open PRs behind it. The age
 
 1. Move the PR to draft.
 2. Record the PR's pushed head as the old head: `git rev-parse origin/<branch>`. Local `HEAD` must equal it, so push or drop unpushed commits first. Rebase onto `origin/main`, then run the full local checks.
-3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase. Then push once with `git push --force-with-lease=<branch>:<old-head>`, so a push made since you recorded the old head is not overwritten.
-4. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
-5. Mark the PR ready once the raise checklist holds on the new head.
-6. Comment `@codex review` for the new head SHA, unless the rebase was clean and the old head had Codex's clean verdict (directly or through earlier clean rebases).
+3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase.
+4. Push once, whether or not there was a fix, with `git push --force-with-lease=<branch>:<old-head>`, so a push made since you recorded the old head is not overwritten.
+5. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
+6. Mark the PR ready once the raise checklist holds on the new head.
+7. Comment `@codex review` for the new head SHA, unless the rebase was clean and the old head had Codex's clean verdict (directly or through earlier clean rebases).
 
 A rebase is clean when all of these hold:
 
@@ -126,7 +127,7 @@ A rebase is clean when all of these hold:
 - `git range-diff origin/main <old-head> HEAD` shows every commit patch-identical (`=`).
 - The full local checks pass on the new head with no fix.
 
-After a clean rebase, Codex's clean review of the old head carries over to the new head. A head is linked to the reviewed one only by clean rebases when every rebase since has a rebase comment showing an all-`=` range-diff and passing checks. Anything else (a conflict, a changed commit, a fix, or no clean verdict on the old head) needs `@codex review` on the new head. A conflict that can't be resolved without a product or design choice is a Needs human item.
+After a clean rebase, Codex's clean review of the old head carries over to the new head. A head is linked to the reviewed one only by clean rebases when every rebase since has a rebase comment showing an all-`=` range-diff and passing checks. Anything else (a conflict, a changed commit, a fix, or no clean verdict on the old head) needs `@codex review` on the new head. A conflict that can't be resolved without a product or design choice is a Needs human item. The maintainer's approval for a human-only path covers the PR and carries over a clean rebase; a rebase that isn't clean needs it again.
 
 ### Merging
 
@@ -148,4 +149,4 @@ Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`,
 
 Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 
-Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally. Prompt rebasing relies on the agent noticing that `main` moved; the "contains the `main` tip" gate is the backstop. A review carried over a clean rebase never saw the PR combined with what landed on `main`, and with no CI only the local checks guard against a semantic conflict there; that risk is accepted.
+Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally. Prompt rebasing relies on the agent noticing that `main` moved; the "contains the `main` tip" gate is the backstop. A review carried over a clean rebase never saw the PR combined with what landed on `main`, and with no CI only the local checks guard against a semantic conflict there; that risk is accepted. The same holds for the instruction-file review: when `main` changed `AGENTS.md` or `CLAUDE.md` under a clean rebase, nothing re-checks the two rule edits against each other.
