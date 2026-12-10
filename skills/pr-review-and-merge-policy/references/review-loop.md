@@ -74,10 +74,10 @@ Reviews are read-only, so running the full local CI after every round repeats wo
 
 ## The PR
 
-1. Push and open the PR with the template filled. In **Evidence**, list the rounds run, and the findings declined or deferred with their reasons.
+1. Push and open the PR as a draft, with the template filled. In **Evidence**, list the rounds run, and the findings declined or deferred with their reasons. Mark it ready once the raise checklist (local checks included) holds on the pushed head.
 2. Request the PR reviewer on the head SHA.
 3. **Clean** (no blocking or should-fix findings): check the merge gates, then the agent merges with the reviewed head SHA. Nits from the PR reviewer can go to a follow-up instead, except with Codex, where the stricter rule below applies.
-4. **Findings**: take them back to the local rounds and classify them like any other. Push the fixes, then request the PR reviewer again on the new head SHA.
+4. **Findings**: move the PR back to draft, take them back to the local rounds, and classify them like any other. Once a round has no Fix items left: if there are fixes, run the local checks once and push them. Mark the PR ready again once the raise checklist holds on the pushed head, then request the PR reviewer again on that head SHA.
 
 Human-only paths (Q3) still need a human approval before merge, whatever the reviews say.
 

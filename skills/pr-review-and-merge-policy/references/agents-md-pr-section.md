@@ -15,7 +15,11 @@ These rules apply to every PR, whoever or whatever opens it.
   - Large, [1,000-1,500] code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
   - Over [1,500]: split into sequential PRs.
 - [Parallel agents only] Keep one PR open at a time. Finished work waits as a committed local branch; when the open PR merges, rebase the next branch onto the new tip, then push and open it.
-- Open as a draft. Mark ready only when all of these hold:
+- Open as a draft. The draft state then tracks the local work, in both directions:
+  - **Ready** only once all of the items below hold on the pushed head.
+  - **Back to draft** as soon as local work starts again: a review finding to weigh or fix, a bug, a red or pending local check. It stays a draft until the items below hold again on the pushed head.
+
+  Raise checklist:
   - [ ] Local checks pass: `[test command]`, `[lint command]`. Don't push a commit you know fails locally.
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
   - [ ] Anything not verified is named in the body, with the reason.
@@ -53,7 +57,7 @@ A PR merges only when all of these are true on its head commit:
 Who merges: [the authoring agent once the above holds; a human approves owned paths first | the authoring agent once the above holds and a human approved | a human only | the authoring agent for low-risk PRs, a human for everything else].
 An agent merges only under this policy or an explicit instruction for this PR. An approval from an earlier conversation does not carry over. Merge with the reviewed head SHA so a later push makes the merge fail.
 
-Fix red checks forward: a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto `[default branch]`, and note the rebase in a PR comment. Never skip, disable, or quarantine a test to get green.
+Fix red checks forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `[default branch]`, and note the rebase in a PR comment. Never skip, disable, or quarantine a test to get green.
 
 Merge method: [squash]. Delete the branch after merge.
 ```
