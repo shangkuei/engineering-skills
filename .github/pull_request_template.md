@@ -26,5 +26,6 @@
 
 - [ ] One concern; within the size rule in AGENTS.md (or large with approval noted)
 - [ ] Local checks passed once, after the last review round
+- [ ] Changes a skill: skill-creator review recorded under Evidence
 - [ ] Touches a human-only path: maintainer approval noted
 - [ ] Codex review clean on the head SHA before merge
