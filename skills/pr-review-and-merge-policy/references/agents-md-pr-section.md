@@ -10,7 +10,10 @@ These rules apply to every PR, whoever or whatever opens it.
 ### Raising
 
 - Branch from `[default branch]`. Name it `[type]/[short-topic]`.
-- One concern per PR. Aim under [400] changed lines, excluding generated files and lockfiles. Split larger work into sequential PRs.
+- One concern per PR. Size counts changed code lines only; tests, docs, generated files, and lockfiles don't count.
+  - Medium, [500-1,000] code lines: the normal target.
+  - Large, [1,000-1,500] code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
+  - Over [1,500]: split into sequential PRs.
 - [Parallel agents only] Keep one PR open at a time. Finished work waits as a committed local branch; when the open PR merges, rebase the next branch onto the new tip, then push and open it.
 - Open as a draft. Mark ready only when all of these hold:
   - [ ] Local checks pass: `[test command]`, `[lint command]`. Don't push a commit you know fails locally.

@@ -88,8 +88,12 @@ DEFAULT if unsure: (a). Switch to (b) when CI reruns after every merge start to 
 
 ```
 Q5: How big may one PR be, and does it start as a draft?
-DEFAULT if unsure: one concern per PR, aim under ~400 changed lines excluding generated
-files and lockfiles, opened as a draft and marked ready only when the raise checklist holds.
+DEFAULT if unsure: one concern per PR. Count only code lines: tests, docs, generated files,
+and lockfiles don't count. Medium, 500 to 1,000 changed code lines, is the normal target.
+Large, 1,000 to 1,500, needs the human's explicit approval for that PR before it opens.
+Past 1,500, split it. Open as a draft; mark ready only when the raise checklist holds.
+Why count code only: tests and docs make a change easier to review, so a size limit that
+counts them pushes agents to cut exactly the parts a reviewer needs.
 ```
 
 Stop at five. Merge method and branch naming can be read from history; with no history, use squash merges and `<type>/<topic>` branches, and set the repository's merge options to match in Step 7.
