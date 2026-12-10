@@ -1,0 +1,30 @@
+## Summary
+
+<!-- What changed and why, in the pack's terms. -->
+
+## Linked issues
+
+<!-- Closes #… / Refs #…, or None. -->
+
+## Evidence
+
+<!-- Checks run and their results: shared-refs, unit tests, routing eval (base vs head) when a trigger changed. -->
+
+## Review rounds
+
+<!-- Local rounds run, then each declined or deferred finding with its reason. Codex rounds on the PR. -->
+
+## Not verified
+
+<!-- Anything you could not check, and why. None if everything was checked. -->
+
+## Merge risk
+
+<!-- Which skills or routing could change. What does a revert recover? -->
+
+## Checklist
+
+- [ ] One concern; within the size rule in AGENTS.md (or large with approval noted)
+- [ ] Local checks passed once, after the last review round
+- [ ] Touches a human-only path: maintainer approval noted
+- [ ] Codex review clean on the head SHA before merge
