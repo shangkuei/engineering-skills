@@ -62,3 +62,14 @@ Checks the repeated-correction trigger added to `constraint-driven-development` 
 | 2026-12-09 | pstack port, also named in the description's first sentence | 6/6 | 2/2 | 4/4 | 12/12 |
 
 Misses went straight to Bash with no skill. Putting the behavior in the first sentence, not only in the trigger list, is what moved routing.
+
+## pr-review-and-merge-policy.json
+
+Checks the trigger of the new `pr-review-and-merge-policy` skill. The first four prompts should route to it; the last four are neighbours that must not (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`).
+
+| Date | Descriptions | Result |
+| --- | --- | --- |
+| 2026-12-10 | `routing_diff.py`, `origin/main` vs PR head `1c814ba`, 2 runs, Sonnet | Base 8/16, head 13/16 (+5, no regressions). |
+| 2026-12-10 | Same head, skills alone, 2 runs, Sonnet | 16/16. All four neighbour prompts went to their own skills (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`). |
+
+The "merge without me when the review is clean" and "define a review process" prompts hit on one pass and missed on the other, so they are the unstable ones.
