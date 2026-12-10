@@ -49,25 +49,27 @@ Ask one at a time (the `interview-me` discipline). Lead with your guess from Ste
 
 ```
 Q1: Who may merge a PR an agent opened?
-    (a) The agent, after the review loop: local review rounds pass, then a different
-        reviewer on the PR comes back clean, and the merge gates hold. A human is
+    (a) The agent, after the review loop: local review rounds pass, then a reviewer in a
+        fresh session comes back clean on the PR, and the merge gates hold. A human is
         asked only when the loop escalates, and for Q3 paths.
     (b) The agent, once the merge gates hold and a human approved.
     (c) A human only. Agents may mark a PR ready, never merge it.
     (d) The agent without any review for low-risk PRs only (see Risk tiers);
         one of the above for everything else.
-DEFAULT if unsure: (a) when the user already runs a second reviewer (another model,
-a review bot); (c) when nothing but a human would review.
+DEFAULT if unsure: (a) when a PR reviewer in a fresh session is available (Codex on
+GitHub, a review bot); (c) when nothing but a human would review.
 ```
 
 ```
 Q2: Which reviewers, and how many local rounds before a human is asked?
     Local reviewer: a review skill or command, a reviewer agent, or a second model.
-    PR reviewer: a different reviewer, ideally another model or tool (for example Codex review).
+    PR reviewer: any reviewer in a fresh session; the same model that wrote the change is fine.
     Escalation: after 3 local rounds that still return blocking findings.
-DEFAULT if unsure: the repo's review skill locally, a different model on the PR, escalate after 3.
+DEFAULT if unsure: the repo's review skill locally; on GitHub, Codex on the PR, requested by
+commenting `@codex review` on every new head SHA; escalate after 3.
 Why: the author session cannot review its own work. It shares the blind spots that produced
-the bug, and a second reviewer of a different kind shares fewer of them.
+the bug. A fresh session, with only the diff and the requirements, doesn't, even when it is
+the same model.
 For Q1 (b) or (c), also ask how many human approvals, and whether code owners must approve owned paths.
 ```
 
@@ -114,7 +116,7 @@ For Q1 (a), write the loop from [references/review-loop.md](references/review-lo
 - **Local rounds before push.** Each round, a fresh local reviewer reads `base...HEAD`. Every finding is first weighed (how likely it is, what happens when it does, what the fix costs the system, and whether it is one instance of a class), then classified as Fix, Decline (wrong, or too rare and minor to justify the fix, with the reasoning), Defer (valid but out of scope, including a systematic fix for a whole class, as a follow-up issue), or Needs human. Fix the Fix items and run the next round. Stop when a round has nothing to fix.
 - **Escalate** to the human on any Needs human item, after three rounds that still return blocking findings, or when a fixed or declined finding comes back.
 - **Local CI once**, after the last round and right before the push, with focused tests for each fix during the rounds.
-- **PR review.** Push, open the PR, and request the different PR reviewer on the head SHA. Clean means check the merge gates and merge. Findings go back to the local rounds, and the round count carries over.
+- **PR review.** Push, open the PR, and request the PR reviewer, in a fresh session, on the head SHA. With Codex, that is a `@codex review` comment, posted again for every new head SHA; see [references/review-loop.md](references/review-loop.md) for how to read its result. Clean means check the merge gates and merge. Findings go back to the local rounds, and the round count carries over.
 
 For every option, the review handoff needs two halves, both in [references/review-handoff.md](references/review-handoff.md):
 

@@ -1,6 +1,6 @@
 # Review loop: local rounds, then a PR review, then merge
 
-The default workflow for repositories where the agent may merge its own PR once reviews come back clean. Review happens in two places: repeated local rounds before anything is pushed, and one review by a different reviewer on the PR. A human is asked only when the loop can't settle something on its own.
+The default workflow for repositories where the agent may merge its own PR once reviews come back clean. Review happens in two places: repeated local rounds before anything is pushed, and one review on the PR by a reviewer in a fresh session. A human is asked only when the loop can't settle something on its own.
 
 ```
       ┌─────────────── local rounds (no push) ───────────────┐
@@ -11,7 +11,7 @@ The default workflow for repositories where the agent may merge its own PR once 
                               │
                  local CI once ─► push ─► open PR
                               │
-                    PR reviewer (a different one)
+                    PR reviewer (fresh session)
                      │                        │
                    clean                  findings
                      │                        │
@@ -23,7 +23,7 @@ The default workflow for repositories where the agent may merge its own PR once 
 Name them in AGENTS.md so every session uses the same ones.
 
 - **Local reviewer.** Whatever the repo names: a review skill or command (for example `/code-review` or this pack's `review`), a reviewer agent, or a second model. Each round runs in a fresh context with the review handoff in [review-handoff.md](review-handoff.md): the base and head SHAs, the `--stat`, and the requirements, nothing from the author's session.
-- **PR reviewer.** A different reviewer from the local one, ideally a different model or tool (for example Codex review, or a review bot), run on the PR's head SHA. Its value is that it doesn't share the local reviewer's blind spots, so don't swap it for another run of the local one.
+- **PR reviewer.** Any reviewer running in a fresh session with no memory of the authoring session or the local rounds, run on the PR's head SHA. It may be the same model or tool that wrote the change: what removes the author's blind spots is the fresh context, not a different vendor. On GitHub the default is Codex, which starts a new session for each request; see "Codex as the PR reviewer" below.
 
 ## Weighing findings
 
@@ -76,10 +76,20 @@ Reviews are read-only, so running the full local CI after every round repeats wo
 
 1. Push and open the PR with the template filled. In **Evidence**, list the rounds run, and the findings declined or deferred with their reasons.
 2. Request the PR reviewer on the head SHA.
-3. **Clean** (no blocking or should-fix findings): check the merge gates, then the agent merges with the reviewed head SHA. Nits from the PR reviewer can go to a follow-up instead.
+3. **Clean** (no blocking or should-fix findings): check the merge gates, then the agent merges with the reviewed head SHA. Nits from the PR reviewer can go to a follow-up instead, except with Codex, where the stricter rule below applies.
 4. **Findings**: take them back to the local rounds and classify them like any other. Push the fixes, then request the PR reviewer again on the new head SHA.
 
 Human-only paths (Q3) still need a human approval before merge, whatever the reviews say.
+
+## Codex as the PR reviewer
+
+The default PR reviewer on GitHub, when the Codex GitHub integration is installed on the repository.
+
+- **Request it** by commenting `@codex review` on the PR, and post it again for every new head SHA: a review covers only the commit it was run on. Don't rely on automatic reviews (on opening or marking ready); they depend on the repository's Codex settings. Skip the comment only if Codex is already reviewing this exact head.
+- **Match the verdict to the head.** Codex reacts with 👀 while it works, and its reply usually names the reviewed commit ("Reviewed commit: `abc1234`"). Compare that with the PR's current head SHA. If the reply names no commit, it counts for the head only when it came after the latest `@codex review` and nothing was pushed since that request.
+- **Clean:** a reply saying "Didn't find any major issues" on the current head SHA, with no new inline comments. With Codex, every inline comment counts against clean, nits included.
+- **Findings:** each inline review comment is one finding, tagged with a priority badge (P0 to P3). They go back to the local rounds and are weighed and classified like any other. Fix forward, reply on each thread with the fixing commit SHA, resolve it, then post `@codex review` again on the new head.
+- **No review:** any other outcome (a reply asking to set up an environment, a usage-limit or error reply, or no reply) means no review ran. That isn't clean. Tell the human what Codex said and don't merge on it.
 
 ## What the host can enforce
 

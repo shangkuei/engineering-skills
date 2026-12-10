@@ -82,7 +82,11 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - **Needs human**: a product or design choice, a conflict with something the maintainer decided, or a finding that comes back after it was fixed or declined.
 - Stop when a round returns no Fix items. Ask the maintainer, with the open items and their history, on any Needs human item or after 3 rounds that still return blocking findings. Rounds count across the whole PR.
 - During rounds, run only the checks a fix touched. Run the full local checks once, after the last round and right before the push.
-- **PR review.** After pushing, comment `@codex review` on the PR. Findings go back to the local rounds: classify them the same way, push the fixes, reply on each thread with the fixing commit SHA, resolve it, and request `@codex review` again on the new head.
+- **PR review.** Codex is the default PR reviewer. The reviewer must run in a fresh session with no memory of the authoring session; it doesn't have to be a different model, so Codex may review a PR that Codex wrote. After pushing, comment `@codex review` on the PR, and post it again for every new head SHA; a review covers only the commit it was run on. Skip the comment only if Codex is already reviewing this exact head.
+- **Reading Codex's result.** Its reply names the reviewed commit; a verdict on an older commit doesn't count.
+  - **Clean:** "Didn't find any major issues" on the current head SHA, with no new inline comments. If the reply names no commit, it counts only when it came after the latest `@codex review` and nothing was pushed since.
+  - **Findings:** each inline comment is one finding, nits included. Take it back to the local rounds, weigh and classify it, fix forward, reply on its thread with the fixing commit SHA, resolve it, and post `@codex review` again on the new head.
+  - **No review:** any other outcome (a reply asking to set up an environment, a usage-limit or error reply, or no reply) means no review ran. Tell the maintainer and don't merge.
 - A clean review whose file list doesn't match the PR's diff is a failed review. Run it again.
 - Record the rounds, and every declined or deferred finding with its reason, in the PR body.
 - Answering review: ask about every unclear comment before changing anything; check each against the code; push back with evidence when it is wrong.
