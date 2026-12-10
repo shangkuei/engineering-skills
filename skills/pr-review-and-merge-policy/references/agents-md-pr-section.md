@@ -31,7 +31,7 @@ These rules apply to every PR, whoever or whatever opens it.
 - Record the rounds, and every declined or deferred finding with its reason, in the PR body.
 - [Otherwise] Every PR needs [one human approval | an independent agent review and one human approval | code owner approval on owned paths] before merge.
 - The session or account that authored a PR does not review or approve it.
-- A reviewing agent gets the base and head SHAs, the `--stat` file list, and the requirements, not the author's session. It stays read-only and reports findings as blocking or non-blocking with `file:line`. It posts comment or request-changes reviews, never approvals.
+- A reviewing agent gets the base and head SHAs, the `--stat` file list, and the requirements, not the author's session. It stays read-only and reports findings as blocking or non-blocking with `file:line`. It posts comment reviews only, never approvals or request-changes reviews, and states its verdict (clean, or blocking findings) in the review body. A request-changes review would stay blocking until someone dismisses it, even after the fix.
 - A clean review whose file list doesn't match the PR's diff is a failed review. Run it again.
 - An approval covers its head commit. New commits need a fresh review of those commits.
 - Answering review: ask about every unclear comment before changing anything; check each comment against the code; push back with evidence when it is wrong. Close each thread with fix, commit, push, a reply naming the commit SHA, then resolve.

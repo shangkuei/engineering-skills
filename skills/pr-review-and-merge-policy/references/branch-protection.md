@@ -34,7 +34,7 @@ gh api -X POST repos/{owner}/{repo}/rulesets --input - <<'JSON'
 JSON
 ```
 
-For the review-loop policy (Q1 a), set `required_approving_review_count` to `0` and keep `require_code_owner_review` with CODEOWNERS listing only the Q3 paths, so those still need a human while everything else merges on checks and the PR reviewer's verdict. If the PR reviewer reports a check run or commit status, add it to `required_status_checks` so the merge waits for it. Confirm on the throwaway PR that an owned path still blocks without a human approval.
+For the review-loop policy (Q1 a), and for the no-review low-risk path of Q1 (d), set `required_approving_review_count` to `0` and `require_last_push_approval` to `false`, and keep `require_code_owner_review` with CODEOWNERS listing only the Q3 paths, so those still need a human while everything else merges on checks and the PR reviewer's verdict. `require_last_push_approval` on its own demands an approval from someone other than the last pusher, so leaving it on blocks every PR when the reviewer only comments. If the PR reviewer reports a check run or commit status, add it to `required_status_checks` so the merge waits for it. Confirm on the throwaway PR that an owned path still blocks without a human approval.
 
 | Policy rule | Setting |
 |---|---|
@@ -65,7 +65,7 @@ Check the current API fields before applying, since rulesets gain options: <http
 ## Agent credentials
 
 - **Authoring agents:** each opens PRs from its own App or bot identity with `Contents: write` and `Pull requests: write`, never the maintainer's token, and never the admin or maintain role.
-- **Reviewing agent:** a GitHub App or fine-grained token with `Pull requests: write` and `Contents: read`. Without `Contents: write` it cannot merge, so a review cannot become a merge. `Pull requests: write` still lets it approve, so it is told to post comment or request-changes reviews only, and a catch-all CODEOWNERS entry for the human keeps its approval from counting. Check the agent's shell too: an already signed-in `gh` gives it another route to write access.
+- **Reviewing agent:** a GitHub App or fine-grained token with `Pull requests: write` and `Contents: read`. Without `Contents: write` it cannot merge, so a review cannot become a merge. `Pull requests: write` still lets it approve, so it is told to post comment reviews only, with the verdict in the body, and a catch-all CODEOWNERS entry for the human keeps a stray approval from counting. Keep it off request-changes reviews too: GitHub keeps one blocking until that reviewer approves or someone with write access dismisses it, so a fixed PR would stay stuck. If a reviewer you don't control does request changes, dismiss that review only after checking each finding is fixed on the new head, and say so in the PR. Check the agent's shell too: an already signed-in `gh` gives it another route to write access.
 - **Merging agent** (Q1 a, b, or d): its own bot or App identity, distinct from any approver, subject to the same ruleset.
 - **Merge with the reviewed SHA.** Pass the head SHA the review covered: `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f sha=<reviewed-sha> -f merge_method=squash`. If the branch moved, GitHub answers `409` and nothing merges. Review the new commits; don't swap in the new SHA and retry.
 - To test it, approve a PR in a sandbox repo, push a new commit, and merge with the old SHA. Expect a refusal.
@@ -79,7 +79,7 @@ A merge queue tests each PR against the base plus the PRs ahead of it, then merg
 - On GitHub, merge queues need an organization-owned repository (public, or private on Enterprise Cloud). A user-owned repository can't enable one.
 - Don't run a merge queue and a label-driven auto-merge workflow together; direct merge calls fail once the queue is required.
 
-Below that volume, use native auto-merge (`gh pr merge <n> --squash --auto` on GitHub, "Merge when pipeline succeeds" on GitLab), which merges once the ruleset is satisfied.
+Below that volume, an agent merges directly once every gate holds, pinned to the reviewed head: `gh pr merge <n> --squash --match-head-commit <reviewed-sha>`, or the API call above. Don't use native auto-merge (`--auto`) for an agent merge under Q1 (a): it takes no expected head, and a push from an account with write access doesn't cancel it, so it can merge commits the PR reviewer never saw. Native auto-merge is fine only where the ruleset itself requires a fresh approval or a reviewer-verdict check on every new head (Q1 b or c).
 
 ## GitLab
 

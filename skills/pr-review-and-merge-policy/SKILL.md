@@ -141,7 +141,7 @@ Agents need their own accounts (a GitHub App or bot), not the maintainer's token
 
 If merge gate 4 can't be checked because CI doesn't run on pushes to the default branch, propose adding that trigger. If the CI you are about to make required can't pass as written (no checkout, no dependency install), say so first: a required check that always fails blocks every merge.
 
-Give the reviewing agent a credential that can comment but cannot write contents, so a review cannot turn into a merge. It posts comment or request-changes reviews, never approvals, so its verdict is read from the review itself and a human approval, where one is required, stays a human's. If agents merge (Q1 a, b, or d), the merge call carries the reviewed head SHA, so a push after review makes the host refuse the merge.
+Give the reviewing agent a credential that can comment but cannot write contents, so a review cannot turn into a merge. It posts comment reviews only, with its verdict (clean, or blocking findings) in the body. Not approvals, so a human approval, where one is required, stays a human's; and not request-changes reviews, which stay blocking after the fix until someone with write access dismisses them. If agents merge (Q1 a, b, or d), the merge call carries the reviewed head SHA, so a push after review makes the host refuse the merge.
 
 These settings change who can merge for everyone. Show the user the exact command and apply it only after they say yes. Without admin rights, hand them the commands. Where the host cannot enforce a rule, write the gap into the policy and name what catches it.
 
