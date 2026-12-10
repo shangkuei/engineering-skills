@@ -63,7 +63,13 @@ claude plugin marketplace add shangkuei/engineering-skills
 claude plugin install engineering-skills@engineering-skills
 ```
 
-Use either the symlinks or the plugin on one machine, not both, or every skill shows up twice.
+The plugin doesn't follow `main` the way the symlinks do: on claude.ai, use the marketplace's **Check for updates** or turn on automatic sync; in a terminal, run `claude plugin update engineering-skills@engineering-skills`.
+
+A plugin enabled on claude.ai also syncs into terminal sessions signed in to that account, as `engineering-skills@synced`. On a machine that keeps the symlinks, turn that copy off, or every skill shows up twice:
+
+```bash
+claude plugin disable engineering-skills@synced
+```
 
 ## Usage
 
