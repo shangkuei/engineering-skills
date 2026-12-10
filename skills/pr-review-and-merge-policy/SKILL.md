@@ -89,7 +89,8 @@ DEFAULT if unsure: (a). Switch to (b) when CI reruns after every merge start to 
 ```
 Q5: How big may one PR be, and does it start as a draft?
 DEFAULT if unsure: one concern per PR. Count only code lines: tests, docs, generated files,
-and lockfiles don't count. Medium, 500 to 1,000 changed code lines, is the normal target.
+and lockfiles don't count. Up to 1,000 changed code lines by default: medium, 500 to 1,000,
+is the usual size for a feature, and smaller is fine.
 Large, 1,000 to 1,500, needs the human's explicit approval for that PR before it opens.
 Past 1,500, split it. Open as a draft; mark ready only when the raise checklist holds.
 Why count code only: tests and docs make a change easier to review, so a size limit that

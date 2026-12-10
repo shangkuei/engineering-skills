@@ -11,7 +11,7 @@ These rules apply to every PR, whoever or whatever opens it.
 
 - Branch from `[default branch]`. Name it `[type]/[short-topic]`.
 - One concern per PR. Size counts changed code lines only; tests, docs, generated files, and lockfiles don't count.
-  - Medium, [500-1,000] code lines: the normal target.
+  - Up to [1,000] code lines by default. Medium, [500-1,000], is the usual size for a feature; smaller is fine.
   - Large, [1,000-1,500] code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
   - Over [1,500]: split into sequential PRs.
 - [Parallel agents only] Keep one PR open at a time. Finished work waits as a committed local branch; when the open PR merges, rebase the next branch onto the new tip, then push and open it.

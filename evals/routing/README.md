@@ -69,4 +69,7 @@ Checks the trigger of the new `pr-review-and-merge-policy` skill. The first four
 
 | Date | Descriptions | Result |
 | --- | --- | --- |
-| 2026-12-10 | Not run yet: the cloud session that wrote the skill has no signed-in `claude` CLI. Run `routing_diff.py` from a machine that has one and record the result here. | |
+| 2026-12-10 | `routing_diff.py`, `origin/main` vs PR head `1c814ba`, 2 runs, Sonnet | Base 8/16, head 13/16 (+5, no regressions). |
+| 2026-12-10 | Same head, skills alone, 2 runs, Sonnet | 16/16. All four neighbour prompts went to their own skills (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`). |
+
+The "merge without me when the review is clean" and "define a review process" prompts hit on one pass and missed on the other, so they are the unstable ones.
