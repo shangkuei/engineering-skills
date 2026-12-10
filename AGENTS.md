@@ -64,7 +64,11 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - Up to 1,000 code lines by default. Medium, 500 to 1,000, is the usual size for a feature; smaller is fine.
   - Large, 1,000 to 1,500 code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
   - Over 1,500: split into sequential PRs.
-- Open as a draft. Mark ready only when all of these hold:
+- Open as a draft. The draft state then tracks the local work, in both directions:
+  - **Ready** only once all of the items below hold on the pushed head.
+  - **Back to draft** as soon as local work starts again: a review finding to weigh or fix, a bug, a red or pending local check. It stays a draft until the items below hold again on the pushed head.
+
+  Raise checklist:
   - [ ] The local review rounds below have ended with nothing left to fix.
   - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
@@ -105,6 +109,6 @@ Who merges: the authoring agent, once the above holds. Merge with the reviewed S
 
 Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
 
-Fix forward: a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
+Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 
 Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally.
