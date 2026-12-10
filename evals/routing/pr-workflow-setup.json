@@ -1,0 +1,10 @@
+[
+ {"expect":"pr-workflow-setup","query":"New repo, Claude Code and Codex will both open PRs in it and I'm the only maintainer. Set up how agents should raise PRs, how they get reviewed, and when they're allowed to merge."},
+ {"expect":"pr-workflow-setup","query":"Our agents keep approving and merging their own PRs before CI finishes. Write down a merge policy for this repo and enforce it with branch protection."},
+ {"expect":"pr-workflow-setup","query":"I want agents to merge without me when the review comes back clean, but auth and migrations should still need my approval. Set that up for acme/billing."},
+ {"expect":"pr-workflow-setup","query":"Define a review process for this repo: a couple of local review rounds before push, then Codex reviews the PR, and the agent merges if it's clean. Put it in AGENTS.md."},
+ {"expect":"not:pr-workflow-setup","query":"Write the PR description for my current branch, feat/invoice-export, against main."},
+ {"expect":"not:pr-workflow-setup","query":"Review this PR diff for bugs before I merge it: https://github.com/acme/billing/pull/412"},
+ {"expect":"not:pr-workflow-setup","query":"Split my uncommitted changes into clean commits and push the branch."},
+ {"expect":"not:pr-workflow-setup","query":"Set up coverage and lint thresholds for this project and make CI fail when they drop."}
+]

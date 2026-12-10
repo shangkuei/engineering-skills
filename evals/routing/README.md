@@ -62,3 +62,11 @@ Checks the repeated-correction trigger added to `constraint-driven-development` 
 | 2026-12-09 | pstack port, also named in the description's first sentence | 6/6 | 2/2 | 4/4 | 12/12 |
 
 Misses went straight to Bash with no skill. Putting the behavior in the first sentence, not only in the trigger list, is what moved routing.
+
+## pr-workflow-setup.json
+
+Checks the trigger of the new `pr-workflow-setup` skill. The first four prompts should route to it; the last four are neighbours that must not (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`).
+
+| Date | Descriptions | Result |
+| --- | --- | --- |
+| 2026-12-10 | Not run yet: the cloud session that wrote the skill has no signed-in `claude` CLI. Run `routing_diff.py` from a machine that has one and record the result here. | |

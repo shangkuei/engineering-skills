@@ -1,0 +1,90 @@
+# Backing the merge rule with host settings
+
+Apply any of these only after the user approves the exact change. They affect everyone who merges in the repository.
+
+## GitHub: repository ruleset
+
+Fill the check names from a recent run (`gh api repos/{owner}/{repo}/commits/{sha}/check-runs --jq '.check_runs[].name'`). A required check whose name matches nothing blocks every merge.
+
+```bash
+gh api -X POST repos/{owner}/{repo}/rulesets --input - <<'JSON'
+{
+  "name": "default-branch PR policy",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": { "ref_name": { "include": ["~DEFAULT_BRANCH"], "exclude": [] } },
+  "rules": [
+    { "type": "deletion" },
+    { "type": "non_fast_forward" },
+    { "type": "pull_request",
+      "parameters": {
+        "required_approving_review_count": 1,
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": true,
+        "require_last_push_approval": true,
+        "required_review_thread_resolution": true
+      } },
+    { "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [ { "context": "test" }, { "context": "lint" } ]
+      } }
+  ]
+}
+JSON
+```
+
+For the review-loop policy (Q1 a), set `required_approving_review_count` to `0` and keep `require_code_owner_review` with CODEOWNERS listing only the Q3 paths, so those still need a human while everything else merges on checks and the PR reviewer's verdict. If the PR reviewer reports a check run or commit status, add it to `required_status_checks` so the merge waits for it. Confirm on the throwaway PR that an owned path still blocks without a human approval.
+
+| Policy rule | Setting |
+|---|---|
+| Approvals expire on push | `dismiss_stale_reviews_on_push` |
+| The last pusher cannot be the only approver | `require_last_push_approval` |
+| Human-only paths | `require_code_owner_review` plus CODEOWNERS |
+| Green on the head commit, branch up to date | `required_status_checks` with `strict_required_status_checks_policy` |
+| No unresolved threads | `required_review_thread_resolution` |
+| No rewriting the default branch | `non_fast_forward`, `deletion` |
+
+Leave the bypass list empty for agent identities. With one human maintainer, add the admin role with `"bypass_mode": "pull_request"` so the maintainer can merge their own PRs; it is safe only while no agent credential holds the admin role:
+
+```json
+"bypass_actors": [ { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" } ]
+```
+
+Set the merge options to match the policy, for example squash only with branches deleted after merge:
+
+```bash
+gh api -X PATCH repos/{owner}/{repo} -F allow_squash_merge=true -F allow_merge_commit=false \
+  -F allow_rebase_merge=false -F delete_branch_on_merge=true
+```
+
+ Keep required checks as code where the repo already does (for example `.github/settings.yml` with the Settings app); when a required check is persistently broken, change the list in a PR rather than bypassing it for one merge.
+
+Check the current API fields before applying, since rulesets gain options: <https://docs.github.com/en/rest/repos/rules>.
+
+## Agent credentials
+
+- **Authoring agents:** each opens PRs from its own App or bot identity with `Contents: write` and `Pull requests: write`, never the maintainer's token, and never the admin or maintain role.
+- **Reviewing agent:** a GitHub App or fine-grained token with `Pull requests: write` and `Contents: read`. Without `Contents: write` it cannot merge, so a review cannot become a merge. `Pull requests: write` still lets it approve, so it is told to post comment or request-changes reviews only, and a catch-all CODEOWNERS entry for the human keeps its approval from counting. Check the agent's shell too: an already signed-in `gh` gives it another route to write access.
+- **Merging agent** (Q1 a, b, or d): its own bot or App identity, distinct from any approver, subject to the same ruleset.
+- **Merge with the reviewed SHA.** Pass the head SHA the review covered: `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f sha=<reviewed-sha> -f merge_method=squash`. If the branch moved, GitHub answers `409` and nothing merges. Review the new commits; don't swap in the new SHA and retry.
+- To test it, approve a PR in a sandbox repo, push a new commit, and merge with the old SHA. Expect a refusal.
+
+## Merge queue or not
+
+A merge queue tests each PR against the base plus the PRs ahead of it, then merges in order. That replaces the manual rebase-and-wait loop, but costs latency and CI time.
+
+- Adopt one when merge contention is the bottleneck: roughly five to ten merges a day from several authors.
+- Don't adopt one while required checks are flaky. A failing entry is removed and everything behind it rebuilds, so one flaky run turns into many.
+- On GitHub, merge queues need an organization-owned repository (public, or private on Enterprise Cloud). A user-owned repository can't enable one.
+- Don't run a merge queue and a label-driven auto-merge workflow together; direct merge calls fail once the queue is required.
+
+Below that volume, use native auto-merge (`gh pr merge <n> --squash --auto` on GitHub, "Merge when pipeline succeeds" on GitLab), which merges once the ruleset is satisfied.
+
+## GitLab
+
+Settings, Merge requests: "Pipelines must succeed", "All threads must be resolved". Settings, Repository, Protected branches: Allowed to push "No one", Allowed to merge "Maintainers". Merge request approvals: required approvals, "Prevent approval by author", "Prevent approvals by users who add commits", "Remove all approvals when commits are added". Code owner approval is set per protected branch.
+
+## When the host can't enforce a rule
+
+Write the gap into the policy and name what catches it. If the agent and the human share one account, for example, the host cannot tell their approvals apart: give the agent its own account, or record that the rule is prose only.
