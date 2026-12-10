@@ -63,9 +63,9 @@ Checks the repeated-correction trigger added to `constraint-driven-development` 
 
 Misses went straight to Bash with no skill. Putting the behavior in the first sentence, not only in the trigger list, is what moved routing.
 
-## pr-workflow-setup.json
+## pr-review-and-merge-policy.json
 
-Checks the trigger of the new `pr-workflow-setup` skill. The first four prompts should route to it; the last four are neighbours that must not (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`).
+Checks the trigger of the new `pr-review-and-merge-policy` skill. The first four prompts should route to it; the last four are neighbours that must not (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`).
 
 | Date | Descriptions | Result |
 | --- | --- | --- |

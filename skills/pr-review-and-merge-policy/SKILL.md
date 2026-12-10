@@ -1,9 +1,9 @@
 ---
-name: pr-workflow-setup
-description: Sets up a repository's pull request workflow for AI coding agents, writing down how agents raise a PR, how each PR gets reviewed, and when it may merge, then installing it as an AGENTS.md section, a PR template, CODEOWNERS, and branch protection. Use when bootstrapping a new repo that agents will open PRs in, when the user wants PR, review, or merge conventions or a merge policy for agents, when deciding whether agents may approve or merge their own PRs or which PRs can skip human review, or when agent PRs keep arriving oversized, self-reviewed, or merged before checks pass. Not for drafting one PR's body (use prepare-pr), opening or pushing a single PR (use git-workflow-and-versioning), reviewing a specific diff (use code-review-and-quality), or setting quality thresholds and checks (use constraint-driven-development).
+name: pr-review-and-merge-policy
+description: Sets up a repository's pull request policy for AI coding agents, writing down how agents raise a PR, how each PR gets reviewed, and when it may merge, then installing it as an AGENTS.md section, a PR template, CODEOWNERS, and branch protection. Use when bootstrapping a new repo that agents will open PRs in, when the user wants PR, review, or merge conventions or a merge policy for agents, when deciding whether agents may approve or merge their own PRs or which PRs can skip human review, or when agent PRs keep arriving oversized, self-reviewed, or merged before checks pass. Not for drafting one PR's body (use prepare-pr), opening or pushing a single PR (use git-workflow-and-versioning), reviewing a specific diff (use code-review-and-quality), or setting quality thresholds and checks (use constraint-driven-development).
 ---
 
-# PR Workflow Setup
+# PR Review and Merge Policy
 
 ## Overview
 

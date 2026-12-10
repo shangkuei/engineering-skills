@@ -26,7 +26,7 @@ The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/
 | Define and plan | `spec-driven-development`, `planning-and-task-breakdown`, `api-and-interface-design` |
 | Build | `incremental-implementation`, `test-driven-development`, `source-driven-development`, `frontend-ui-engineering`, `context-engineering` |
 | Verify | `debugging-and-error-recovery`, `browser-testing-with-devtools`, `accessibility-engineering`, `performance-optimization`, `security-and-hardening` |
-| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-workflow-setup`, `constraint-driven-development` |
+| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-review-and-merge-policy`, `constraint-driven-development` |
 | Operate | `ci-cd-and-automation`, `observability-and-instrumentation`, `shipping-and-launch`, `deprecation-and-migration`, `documentation-and-adrs` |
 | Meta | `using-agent-skills` (maps tasks to skills), `skill-port` (assesses an upstream skill for adoption) |
 
@@ -67,7 +67,7 @@ This pack is built on other people's work. [docs/upstreams.md](docs/upstreams.md
 
 - [Addy Osmani's agent-skills](https://github.com/addyosmani/agent-skills), MIT. The baseline skills and agents.
 - [Matt Pocock's skills](https://github.com/mattpocock/skills), MIT. Ideas ported into `code-review-and-quality`, `interview-me`, `prepare-pr`, and `planning-and-task-breakdown`.
-- [nolte/claude-shared](https://github.com/nolte/claude-shared), MIT, and [obra/superpowers](https://github.com/obra/superpowers), MIT. Merge gates, PR template, and review handoff ideas ported into `pr-workflow-setup`.
+- [nolte/claude-shared](https://github.com/nolte/claude-shared), MIT, and [obra/superpowers](https://github.com/obra/superpowers), MIT. Merge gates, PR template, and review handoff ideas ported into `pr-review-and-merge-policy`.
 
 Upstream license texts are kept in [docs/licenses](docs/licenses).
 
