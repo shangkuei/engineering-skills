@@ -130,7 +130,7 @@ Write the host's template from [references/pull-request-template.md](references/
 
 Map each Q3 path to an owner who responds. On GitHub this turns "needs a human" into a required review once the ruleset requires code owner review. Leave out paths with no real owner; an entry naming someone who never reviews blocks merges forever.
 
-When every PR needs a human approval (Q1 b or c), also add a catch-all `*` line for the human owner. Otherwise an approval from a reviewing agent's account satisfies the approval count and no human approval is enforced. If you can't find the owner's login, write a placeholder, and say that GitHub ignores unknown owners until it is replaced.
+When every PR needs a human approval (Q1 b or c), also add a catch-all `*` line for the human owner. Otherwise an approval from a reviewing agent's account satisfies the approval count and no human approval is enforced. If you can't find the owner's login, write a placeholder, and say that GitHub ignores unknown owners until it is replaced. Check existing entries too: a team must be written `@org/team`, and a bare `@team` is read as a user that probably doesn't exist, so the rule was never enforced.
 
 ### Step 7: Back the merge rule with host settings
 
@@ -138,13 +138,17 @@ Prose stops a careful agent; host settings stop the rest. Propose the settings i
 
 Agents need their own accounts (a GitHub App or bot), not the maintainer's token. The host won't let an author approve their own PR, so an agent PR opened as the only human can never be approved, and the agent inherits that human's admin rights. With one human maintainer, the maintainer also needs a way to merge their own PRs: a bypass for the admin role limited to pull requests, never for an agent identity.
 
-If merge gate 4 can't be checked because CI doesn't run on pushes to the default branch, propose adding that trigger.
+If merge gate 4 can't be checked because CI doesn't run on pushes to the default branch, propose adding that trigger. If the CI you are about to make required can't pass as written (no checkout, no dependency install), say so first: a required check that always fails blocks every merge.
 
 Give the reviewing agent a credential that can comment but cannot write contents, so a review cannot turn into a merge. It posts comment or request-changes reviews, never approvals, so its verdict is read from the review itself and a human approval, where one is required, stays a human's. If agents merge (Q1 a, b, or d), the merge call carries the reviewed head SHA, so a push after review makes the host refuse the merge.
 
 These settings change who can merge for everyone. Show the user the exact command and apply it only after they say yes. Without admin rights, hand them the commands. Where the host cannot enforce a rule, write the gap into the policy and name what catches it.
 
-### Step 8: Verify with a throwaway PR
+### Step 8: Enforce the local half with agent hooks
+
+The host only sees what is pushed. Rules about what happens before the push, such as "full local CI once before push" or "no push while a review round has open Fix items", can be enforced where the agent runs. For Claude Code, a `PreToolUse` hook on `Bash` in `.claude/settings.json` can refuse a `git push` unless the local CI passed on the current `HEAD` (for example, a script that records the passing SHA and a hook that compares it), and refuse `--force` or `--no-verify` on a branch under review. Offer this for any rule the policy can't get from host settings, and prefer it to a CI job for checks about the local loop. Other harnesses have their own hook points; where none exists, the rule stays prose and goes on the gap list.
+
+### Step 9: Verify with a throwaway PR
 
 Open a draft PR with a trivial change, then confirm the template appears, the required checks are listed as required, a merge is refused before approval, an approval is dismissed by a new push, and a change to an owned path requests its owner. Close the PR, delete the branch, and report what held and what didn't.
 
@@ -170,7 +174,8 @@ Use this only when the user picks Q1 (d). Sort each PR as low or high risk, and 
 
 - **Low:** docs, tests, styling, refactors with no behavior change, code behind a feature flag that is off, dependency patch bumps from an allowlisted bot.
 - **High:** auth, payments, data integrity, security, infrastructure, migrations, anything in Q3.
-- **Hard overrides beat any classifier:** a PR touching an owned path, or more than ~100 files, is high. A first-time author is never auto-approved.
+- **Hard overrides beat any classifier:** a PR touching an owned path, or more than ~100 files, is high. A first-time author is never auto-approved. Deleting a test is high, and so is changing test configuration, since both can weaken the checks that make low risk safe.
+- **Enforce it with a required check.** GitHub can't require two approvals on some files and none on others. Set the ruleset's approval count to 0, keep code owner review for the owned paths, and add a required status check (a "risk gate") that passes a low-risk PR and, for everything else, passes only once enough human approvals are on the head commit. Run the gate from the base branch (for example a `pull_request_target` workflow that never checks out the PR's code), so a PR can't change the rule that judges it.
 - **Fail to a human.** When classification errors or is unsure, the PR goes to normal review. Tune it to over-flag; an extra review costs far less than an unreviewed risky change.
 - **Roll out in stages:** classify silently, then show labels, then enforce. Name a stop condition up front, such as reverts rising above a set multiple of the current rate, and turn auto-merge off when it trips.
 
