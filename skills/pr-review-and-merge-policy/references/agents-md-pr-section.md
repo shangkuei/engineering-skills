@@ -59,7 +59,7 @@ An agent merges only under this policy or an explicit instruction for this PR. A
 
 Fix red checks forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `[default branch]`, and note the rebase in a PR comment. Never skip, disable, or quarantine a test to get green.
 
-Merge method: [squash]. Delete the branch after merge.
+Merge method: [squash, the default; another method only if the human asked for it]. Delete the branch after merge.
 ```
 
 For an existing `CLAUDE.md`, add only:
