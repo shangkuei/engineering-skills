@@ -101,7 +101,7 @@ Why count code only: tests and docs make a change easier to review, so a size li
 counts them pushes agents to cut exactly the parts a reviewer needs.
 ```
 
-Stop at five. Merge method and branch naming can be read from history; with no history, use squash merges and `<type>/<topic>` branches, and set the repository's merge options to match in Step 7.
+Stop at five. The merge method defaults to squash: one reviewed PR becomes one commit on the default branch, which a revert undoes in one step. Use another method only when the human asks for it, not because history shows merge commits. Branch naming can be read from history; with none, use `<type>/<topic>`. Set the repository's merge options to match in Step 7: allow only the chosen method (squash by default), and delete the branch automatically after merge.
 
 ### Step 3: Write the policy into AGENTS.md
 
@@ -139,7 +139,7 @@ When every PR needs a human approval (Q1 b or c), also add a catch-all `*` line 
 
 ### Step 7: Back the merge rule with host settings
 
-Prose stops a careful agent; host settings stop the rest. Propose the settings in [references/branch-protection.md](references/branch-protection.md) that match the answers: required checks on an up-to-date branch, approvals dismissed on new commits, approval of the most recent push by someone other than its pusher, code owner review, resolved threads, no force-push or deletion of the default branch, and merge options that match the policy's merge method. No bypass for the agent's identity.
+Prose stops a careful agent; host settings stop the rest. Propose the settings in [references/branch-protection.md](references/branch-protection.md) that match the answers: required checks on an up-to-date branch, approvals dismissed on new commits, approval of the most recent push by someone other than its pusher, code owner review, resolved threads, no force-push or deletion of the default branch, and merge options that match the policy's merge method (by default squash only, with `delete_branch_on_merge` on). No bypass for the agent's identity.
 
 Agents need their own accounts (a GitHub App or bot), not the maintainer's token. The host won't let an author approve their own PR, so an agent PR opened as the only human can never be approved, and the agent inherits that human's admin rights. With one human maintainer, the maintainer also needs a way to merge their own PRs: a bypass for the admin role limited to pull requests, never for an agent identity.
 

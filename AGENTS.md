@@ -114,6 +114,8 @@ A PR merges only when all of these are true on its head commit:
 
 Who merges: the authoring agent, once the above holds. Merge with the reviewed SHA so a later push makes the merge fail: `gh api -X PUT repos/shangkuei/engineering-skills/pulls/<n>/merge -f sha=<reviewed-sha> -f merge_method=squash`. An approval from an earlier conversation does not carry over to a new PR.
 
+Merge method: squash only; the repository allows no other method, and the branch is deleted after merge.
+
 Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
 
 Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
