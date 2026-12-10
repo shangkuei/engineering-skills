@@ -54,16 +54,16 @@ Cloud sessions at claude.ai/code, and cloud threads in a Claude project, don't r
 
 1. Open claude.ai/customize/plugins and choose **Add > Add marketplace**.
 2. Enter `shangkuei/engineering-skills`, then add the `engineering-skills` plugin.
-3. Start a new session. Skills and agents are namespaced as a plugin's are, for example `/engineering-skills:spec`.
+3. Start a new session. Skills are namespaced as a plugin's are, for example `/engineering-skills:spec`, and so are the agents.
 
-In a terminal, the same plugin installs with:
+In a terminal, on a machine that doesn't keep the symlinks, the same plugin installs with:
 
 ```bash
 claude plugin marketplace add shangkuei/engineering-skills
 claude plugin install engineering-skills@engineering-skills
 ```
 
-The plugin doesn't follow `main` the way the symlinks do: on claude.ai, use the marketplace's **Check for updates** or turn on automatic sync; in a terminal, run `claude plugin update engineering-skills@engineering-skills`.
+The plugin doesn't follow `main` the way the symlinks do: on claude.ai, use the marketplace's **Check for updates** or turn on **Sync automatically**; in a terminal, run `claude plugin update engineering-skills@engineering-skills`.
 
 A plugin enabled on claude.ai also syncs into terminal sessions signed in to that account, as `engineering-skills@synced`. On a machine that keeps the symlinks, turn that copy off, or every skill shows up twice:
 
