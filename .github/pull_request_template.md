@@ -28,4 +28,5 @@
 - [ ] Local checks passed once, after the last review round
 - [ ] Changes a skill's behavior: skill-creator review recorded under Evidence
 - [ ] Touches a human-only path: maintainer approval noted
+- [ ] Changes `AGENTS.md` or `CLAUDE.md`: instruction-file review recorded under Evidence
 - [ ] Codex review clean on the head SHA before merge
