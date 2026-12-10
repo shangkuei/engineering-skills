@@ -48,6 +48,29 @@ Each skill is self-contained, so you can also link only the ones you want. Share
 
 To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
 
+### As a plugin (cloud sessions)
+
+Cloud sessions at claude.ai/code, and cloud threads in a Claude project, don't read `~/.claude/skills/`. They load plugins enabled on your claude.ai account instead. This repo is also a plugin marketplace, so add it there:
+
+1. Open claude.ai/customize/plugins and choose **Add > Add marketplace**.
+2. Enter `shangkuei/engineering-skills`, then add the `engineering-skills` plugin.
+3. Start a new session. Skills are namespaced as a plugin's are, for example `/engineering-skills:spec`, and so are the agents.
+
+In a terminal, on a machine that doesn't keep the symlinks, the same plugin installs with:
+
+```bash
+claude plugin marketplace add shangkuei/engineering-skills
+claude plugin install engineering-skills@engineering-skills
+```
+
+The plugin doesn't follow `main` the way the symlinks do: on claude.ai, use the marketplace's **Check for updates** or turn on **Sync automatically**; in a terminal, run `claude plugin update engineering-skills@engineering-skills`.
+
+A plugin enabled on claude.ai also syncs into terminal sessions signed in to that account, as `engineering-skills@synced`. On a machine that keeps the symlinks, turn that copy off, or every skill shows up twice:
+
+```bash
+claude plugin disable engineering-skills@synced
+```
+
 ## Usage
 
 Type an entry skill as a slash command, for example `/spec`, `/plan`, or `/build auto`. Everything else triggers from the task itself: ask Claude to "find out why this test started failing" and it reaches for `debugging-and-error-recovery`. If you are not sure which skill fits, ask for `using-agent-skills`.

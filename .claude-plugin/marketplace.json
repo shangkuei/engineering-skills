@@ -1,0 +1,14 @@
+{
+  "name": "engineering-skills",
+  "owner": {
+    "name": "shangkuei"
+  },
+  "description": "Engineering skills and review agents for Claude Code.",
+  "plugins": [
+    {
+      "name": "engineering-skills",
+      "source": "./",
+      "description": "Engineering skills and review agents for the full software lifecycle: spec, plan, build, test, review, and ship."
+    }
+  ]
+}
