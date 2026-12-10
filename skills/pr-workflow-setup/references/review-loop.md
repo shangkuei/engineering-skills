@@ -25,15 +25,30 @@ Name them in AGENTS.md so every session uses the same ones.
 - **Local reviewer.** Whatever the repo names: a review skill or command (for example `/code-review` or this pack's `review`), a reviewer agent, or a second model. Each round runs in a fresh context with the review handoff in [review-handoff.md](review-handoff.md): the base and head SHAs, the `--stat`, and the requirements, nothing from the author's session.
 - **PR reviewer.** A different reviewer from the local one, ideally a different model or tool (for example Codex review, or a review bot), run on the PR's head SHA. Its value is that it doesn't share the local reviewer's blind spots, so don't swap it for another run of the local one.
 
+## Weighing findings
+
+A finding being correct doesn't make it worth fixing in this PR. Before you classify one, weigh it and write the answers next to it:
+
+- **How likely is it?** Name the input, state, or timing that triggers it, and whether that happens in normal use, under load, only with corrupt data, or practically never.
+- **What happens when it does?** Data loss, a security hole, or a wrong result a user acts on, versus a log line, a retry, or a confusing message.
+- **What does the fix cost the system?** A guard in one place, versus new state, a new dependency, a changed interface, or extra branches every reader now has to follow. A fix that adds more risk or complexity than the failure it prevents makes the system worse.
+- **Is it one instance of a class?** If the same shape exists elsewhere (every handler that reads this field, every caller of this helper), patching only the reported site leaves the rest. Count the other sites.
+
+Then decide:
+
+- High impact, or likely: **Fix**, whatever the cost.
+- Rare and low impact, with a fix that adds real complexity: **Decline** with the reasoning ("needs X and Y at once; worst case is a retried request; the guard adds a lock to the hot path"), or **Defer** if it should be tracked.
+- One instance of a class: fix this site if it qualifies on its own, and **Defer** a systematic fix that covers every site (a shared helper, a type that makes the bad state unrepresentable, a lint rule, or a check), as a follow-up issue that lists the sites found. Don't widen this PR to fix the whole class.
+
 ## Classifying findings
 
-Sort every finding from every round into exactly one category, and record the category next to it:
+Sort every finding from every round into exactly one category, and record the category and the weighing next to it:
 
 | Category | Means | Action |
 |---|---|---|
 | **Fix** | Correct and in scope | Fix it in this round |
-| **Decline** | Wrong for this codebase, checked against the code | Reply with the evidence (code, test, or run); no change |
-| **Defer** | Correct but outside this PR's scope | Open a follow-up issue and link it; no change here |
+| **Decline** | Wrong for this codebase, checked against the code; or correct but rare and low impact, with a fix that costs more than the failure | Reply with the evidence or the weighing; no change |
+| **Defer** | Correct but outside this PR's scope, including a systematic fix for a class of issues | Open a follow-up issue and link it; for a class, list the sites and the proposed systematic fix |
 | **Needs human** | A product or design choice, a conflict with something the user decided, a risk trade-off, or a finding declined once that comes back again | Stop and ask; don't guess |
 
 Within **Fix**, keep the reviewer's severity (blocking, should fix, nit) so the PR can say what was fixed and what was only polish. A nit may be declined without evidence; anything else may not.

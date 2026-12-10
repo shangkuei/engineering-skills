@@ -37,6 +37,8 @@ The sections follow the order a reviewer reads in and match what `prepare-pr` dr
 
 ## Optional: class sweep for bug fixes
 
+The review loop's weighing step asks whether a finding is one instance of a class. This section is where a `fix` PR answers that question with numbers.
+
 A fix that repairs only the reported site leaves its siblings, and the next report looks like a new bug. For repositories that want fixes to cover the whole class, add this section to PRs whose title type is `fix`, and only those:
 
 ```markdown

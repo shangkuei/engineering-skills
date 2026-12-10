@@ -106,7 +106,7 @@ Write each merge rule as a condition that is true or false on the PR's head comm
 
 For Q1 (a), write the loop from [references/review-loop.md](references/review-loop.md) into the Reviewing part of the section:
 
-- **Local rounds before push.** Each round, a fresh local reviewer reads `base...HEAD`. Every finding is classified as Fix, Decline (wrong, with evidence), Defer (valid, out of scope, follow-up issue), or Needs human. Fix the Fix items and run the next round. Stop when a round has nothing to fix.
+- **Local rounds before push.** Each round, a fresh local reviewer reads `base...HEAD`. Every finding is first weighed (how likely it is, what happens when it does, what the fix costs the system, and whether it is one instance of a class), then classified as Fix, Decline (wrong, or too rare and minor to justify the fix, with the reasoning), Defer (valid but out of scope, including a systematic fix for a whole class, as a follow-up issue), or Needs human. Fix the Fix items and run the next round. Stop when a round has nothing to fix.
 - **Escalate** to the human on any Needs human item, after three rounds that still return blocking findings, or when a fixed or declined finding comes back.
 - **Local CI once**, after the last round and right before the push, with focused tests for each fix during the rounds.
 - **PR review.** Push, open the PR, and request the different PR reviewer on the head SHA. Clean means check the merge gates and merge. Findings go back to the local rounds, and the round count carries over.
@@ -176,6 +176,8 @@ Use this only when the user picks Q1 (d). Sort each PR as low or high risk, and 
 |---|---|
 | "It's a small repo, we don't need rules yet" | The first agent PR sets the precedent. Five answers now are cheaper than reverting a self-merged change. |
 | "The agent ran the tests, that's a review" | Tests check what they cover. Review checks what they don't. |
+| "The reviewer found it, so fix it" | A correct finding about a case that almost never happens can cost more to fix than it saves. Weigh likelihood, impact, and the fix's cost first. |
+| "I'll fix every instance of this in this PR" | Fix this site if it qualifies, and defer the systematic fix for the class as a follow-up that lists the sites. |
 | "One more local round will settle it" | After three rounds the reviewers are usually trading preferences. Ask the human. |
 | "Run the full CI after every review round to be safe" | Reviews don't change code; fixes do. Test what each fix touched, then run the full CI once before the push. |
 | "The check is flaky, re-run until green" | Re-running until green turns a real intermittent defect into a merged one. Classify first. |
