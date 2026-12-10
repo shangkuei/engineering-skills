@@ -76,7 +76,7 @@ Reviews are read-only, so running the full local CI after every round repeats wo
 
 1. Push and open the PR as a draft, with the template filled. In **Evidence**, list the rounds run, and the findings declined or deferred with their reasons. Mark it ready once the raise checklist (local checks included) holds on the pushed head.
 2. Request the PR reviewer on the head SHA.
-3. **Clean** (no blocking or should-fix findings): check the merge gates, then the agent merges with the reviewed head SHA. Nits from the PR reviewer can go to a follow-up instead, except with Codex, where the stricter rule below applies.
+3. **Clean** (no blocking or should-fix findings): check the merge gates, then the agent merges pinned to the head they were checked on (the reviewed head, or after a clean rebase the new head). Nits from the PR reviewer can go to a follow-up instead, except with Codex, where the stricter rule below applies.
 4. **Findings**: move the PR back to draft, take them back to the local rounds, and classify them like any other. Once a round has no Fix items left: if there are fixes, run the local checks once and push them. Mark the PR ready again once the raise checklist holds on the pushed head, then request the PR reviewer again on that head SHA.
 
 Human-only paths (Q3) still need a human approval before merge, whatever the reviews say.
@@ -85,7 +85,7 @@ Human-only paths (Q3) still need a human approval before merge, whatever the rev
 
 The default PR reviewer on GitHub, when the Codex GitHub integration is installed on the repository.
 
-- **Request it** by commenting `@codex review` on the PR, and post it again for every new head SHA, except after a clean rebase (see below): a review covers only the commit it was run on. Don't rely on automatic reviews (on opening or marking ready); they depend on the repository's Codex settings. Skip the comment only if Codex is already reviewing this exact head.
+- **Request it** by commenting `@codex review` on the PR, and post it again for every new head SHA, except after a clean rebase of a head Codex found clean (see below): a review covers only the commit it was run on. Don't rely on automatic reviews (on opening or marking ready); they depend on the repository's Codex settings. Skip the comment only if Codex is already reviewing this exact head.
 - **Match the verdict to the head.** Codex reacts with 👀 while it works, and its reply usually names the reviewed commit ("Reviewed commit: `abc1234`"). Compare that with the PR's current head SHA, or with the head before a chain of clean rebases (see below). If the reply names no commit, it counts for the head only when it came after the latest `@codex review` and nothing was pushed since that request, so it never carries over a rebase.
 - **Clean:** a reply saying "Didn't find any major issues" on the current head SHA, or on an earlier head linked to it only by clean rebases (see below), with no new inline comments. With Codex, every inline comment counts against clean, nits included.
 - **Findings:** each inline review comment is one finding, tagged with a priority badge (P0 to P3). They go back to the local rounds and are weighed and classified like any other. Fix forward, reply on each thread with the fixing commit SHA, resolve it, then post `@codex review` again on the new head.
@@ -99,10 +99,10 @@ With squash merges, every merge to the base branch leaves the other open PRs beh
 
 1. Move the PR to draft.
 2. Record the PR's pushed head as the old head: `git rev-parse origin/<branch>`. Local `HEAD` must equal it, so push or drop unpushed commits first; otherwise the carry-over below would cover commits the reviewer never saw. Rebase onto `origin/<base>`, then run the full local checks.
-3. If a check fails, that is a Fix item: take it through the local rounds and push the fix with the rebase. Then push with `git push --force-with-lease=<branch>:<old-head>`. A bare `--force-with-lease` after a fetch compares against the value just fetched, so it protects nothing.
+3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase. Then push once with `git push --force-with-lease=<branch>:<old-head>`. A bare `--force-with-lease` after a fetch compares against the value just fetched, so it protects nothing.
 4. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
 5. Mark the PR ready once the raise checklist holds on the new head.
-6. Unless the rebase was clean, request the PR reviewer on the new head SHA.
+6. Request the PR reviewer on the new head SHA, unless the rebase was clean and the old head had the reviewer's clean verdict (directly or through earlier clean rebases).
 
 A rebase is **clean** when all of these hold:
 
@@ -116,18 +116,18 @@ A conflict the author can't resolve without a product or design choice is a Need
 
 Prompt rebasing relies on an agent noticing that the base moved; the "contains the base tip" merge gate is the backstop. Write that into the policy's gaps.
 
-With Q4 (b), only one PR is open at a time, so this applies to that PR and to the next local branch before it opens.
+With Q4 (b), only one PR is open at a time, so this applies to that PR; the next local branch is rebased before it opens, as Q4 (b) already says.
 
-Human approvals (Q1 b, c) don't carry over: the host dismisses them on the rebase push. Under those options, rebase when the PR is otherwise ready to merge, not on every base commit.
+Human approvals never carry over, under any Q1 option: the host dismisses them on the rebase push. Where a PR needs one, rebase when it is otherwise ready to merge, not on every base commit.
 
 ## Instruction-file review
 
 `AGENTS.md` and `CLAUDE.md` steer every later session, and a code reviewer reads them as prose, not as instructions an agent must follow. So under every Q1 option, a PR that changes either file also gets an instruction-file review:
 
-- **When:** after the last local round, before the full local checks. A Fix it returns goes through a new local round, which counts toward the same round limit.
+- **When:** after the last local round, before the full local checks. A Fix it returns goes through a new local round, which counts toward the same round limit. Under Q1 (b) or (c), with no local rounds, run it before marking the PR ready.
 - **What:** a fresh session over the change, with the review handoff in [review-handoff.md](review-handoff.md), using a skill for rules files (this pack's `context-engineering`), plus this skill when the change touches the Pull requests section.
 - **Record:** the skills used, the verdict, and the head SHA it covered under Evidence. Put it in the raise checklist, so the PR isn't marked ready without it.
-- **Run it again** only if a later fix changes either file. Other commits and clean rebases leave it standing.
+- **Run it again** when a fix, or a rebase that wasn't clean, changes either file. Other commits and clean rebases leave it standing; the merge gate asks that it ran after the last change to either file, a clean rebase not counting as a change.
 - **Unavailable:** name it under Not verified, tell the human, and don't mark the PR ready.
 
 ## What the host can enforce

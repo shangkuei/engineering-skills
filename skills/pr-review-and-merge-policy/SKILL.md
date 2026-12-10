@@ -121,7 +121,7 @@ For Q1 (a), write the loop from [references/review-loop.md](references/review-lo
 - **PR review.** Push, open the PR as a draft, mark it ready once the raise checklist (local checks included) holds on the pushed head, and request the PR reviewer, in a fresh session, on the head SHA. With Codex, that is a `@codex review` comment, posted again for every new head SHA; see [references/review-loop.md](references/review-loop.md) for how to read its result. Clean means check the merge gates and merge. Findings move the PR back to draft and go back to the local rounds, and the round count carries over.
 - **Keep open PRs current.** Without a merge queue, the agent working on an open PR rebases it as soon as it notices the base moved, not only at merge time. A **clean** rebase (no conflicts, every commit patch-identical in `git range-diff`, full local checks passing on the new head with no fix) keeps the PR reviewer's clean verdict; any other rebase needs a new review. The procedure is in [references/review-loop.md](references/review-loop.md).
 
-For every option, a PR that changes `AGENTS.md` or `CLAUDE.md` also gets an **instruction-file review**: a fresh session with a rules-file skill (this pack's `context-engineering`), plus this skill when the Pull requests section changes, run after the last local round and listed in the raise checklist. See [references/review-loop.md](references/review-loop.md).
+For every option, a PR that changes `AGENTS.md` or `CLAUDE.md` also gets an **instruction-file review**: a fresh session with a rules-file skill (this pack's `context-engineering`), plus this skill when the Pull requests section changes, run after the last local round (under Q1 b or c, before marking the PR ready) and listed in the raise checklist. See [references/review-loop.md](references/review-loop.md).
 
 For every option, the review handoff needs two halves, both in [references/review-handoff.md](references/review-handoff.md):
 
@@ -168,7 +168,7 @@ The Merging part of the policy lists these, adjusted to the answers. All hold on
 2. A failed check is classified (defect, flake, infrastructure, outdated pin, or other) before anything is re-run. One re-run of a check classified as a flake, said in the PR, is fine; repeated re-runs until green are not.
 3. A red check that isn't required is classified too, or shown to be red on the base branch. "Not required" decides only that it can't block, not that it can be ignored.
 4. The base branch's latest run is green, so a red base isn't blamed on the PR.
-5. The review Q1 requires covers this head commit: for Q1 (a), the PR reviewer came back clean on this SHA, or on an earlier head linked to it only by clean rebases; otherwise, the required approvals were given on it. No review requests changes. A change to `AGENTS.md` or `CLAUDE.md` also had its instruction-file review run after the last commit that changed either file, clean or with every finding classified.
+5. The review Q1 requires covers this head commit: for Q1 (a), the PR reviewer came back clean on this SHA, or on an earlier head linked to it only by clean rebases; otherwise, the required approvals were given on it. No review requests changes. A change to `AGENTS.md` or `CLAUDE.md` also had its instruction-file review run after the last change to either file (a clean rebase doesn't count), clean or with every finding classified.
 6. Every review thread is resolved.
 7. The branch contains the base tip, or a merge queue tests the result.
 8. The title has no WIP, DRAFT, or DO NOT MERGE marker, and the PR is not a draft.
@@ -209,7 +209,7 @@ Use this only when the user picks Q1 (d). Sort each PR as low or high risk, and 
 - A red check re-run without a classification, or a check made non-required to get a merge through
 - A clean review whose file list doesn't match the PR's diff
 - A review carried over a rebase that had conflicts, or whose range-diff shows a changed commit
-- An agent merge with no PR-reviewer verdict on the merged SHA, or a PR body with no record of the local rounds
+- An agent merge with no PR-reviewer verdict on the merged SHA or on an earlier head linked to it only by clean rebases, or a PR body with no record of the local rounds
 - A policy that says "tests pass" with no named required check behind it
 - AGENTS.md and CLAUDE.md holding two copies of the PR rules
 - The agent's identity on the ruleset's bypass list, or branch protection changed without the user's yes
