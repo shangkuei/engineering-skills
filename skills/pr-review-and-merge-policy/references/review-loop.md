@@ -85,11 +85,41 @@ Human-only paths (Q3) still need a human approval before merge, whatever the rev
 
 The default PR reviewer on GitHub, when the Codex GitHub integration is installed on the repository.
 
-- **Request it** by commenting `@codex review` on the PR, and post it again for every new head SHA: a review covers only the commit it was run on. Don't rely on automatic reviews (on opening or marking ready); they depend on the repository's Codex settings. Skip the comment only if Codex is already reviewing this exact head.
+- **Request it** by commenting `@codex review` on the PR, and post it again for every new head SHA, except after a clean rebase (see below): a review covers only the commit it was run on. Don't rely on automatic reviews (on opening or marking ready); they depend on the repository's Codex settings. Skip the comment only if Codex is already reviewing this exact head.
 - **Match the verdict to the head.** Codex reacts with 👀 while it works, and its reply usually names the reviewed commit ("Reviewed commit: `abc1234`"). Compare that with the PR's current head SHA. If the reply names no commit, it counts for the head only when it came after the latest `@codex review` and nothing was pushed since that request.
-- **Clean:** a reply saying "Didn't find any major issues" on the current head SHA, with no new inline comments. With Codex, every inline comment counts against clean, nits included.
+- **Clean:** a reply saying "Didn't find any major issues" on the current head SHA, or on an earlier head linked to it only by clean rebases (see below), with no new inline comments. With Codex, every inline comment counts against clean, nits included.
 - **Findings:** each inline review comment is one finding, tagged with a priority badge (P0 to P3). They go back to the local rounds and are weighed and classified like any other. Fix forward, reply on each thread with the fixing commit SHA, resolve it, then post `@codex review` again on the new head.
 - **No review:** any other outcome (a reply asking to set up an environment, a usage-limit or error reply, or no reply) means no review ran. That isn't clean. Tell the human what Codex said and don't merge on it.
+
+## Keeping open PRs current
+
+With squash merges, every merge to the base branch leaves the other open PRs behind its tip. Rebasing them only at merge time finds conflicts late, after the review was spent on a base that no longer exists. So whenever the base gets a new commit, the agent that authored each open PR whose branch no longer contains the base tip rebases it promptly:
+
+1. Move the PR to draft.
+2. Record the old head (`git rev-parse HEAD`), run `git fetch origin`, rebase onto `origin/<base>`, then run the full local checks.
+3. Push with `git push --force-with-lease`, and note the rebase in a PR comment.
+4. Mark the PR ready once the raise checklist holds on the new head, then request the PR reviewer on the new head SHA, unless the rebase was clean.
+
+A rebase is **clean** when all of these hold:
+
+- It had no conflicts.
+- `git range-diff origin/<base> <old-head> HEAD` shows every commit as patch-identical (`=`). This works because the base branch is never rewritten, so the old base is an ancestor of the new tip and the range-diff compares only the PR's own commits.
+- The full local checks pass on the new head.
+
+After a clean rebase, the PR reviewer's clean verdict on the old head carries over to the new one, and so does any other review the policy ties to a head (the instruction-file review below). Post the range-diff output and the local check results in the rebase comment, so the carry-over can be checked. If any condition fails, or the old head never had a clean verdict, request the PR reviewer again. Required CI still has to be green on the new head: a patch-identical rebase can still meet a semantic conflict with what landed on the base, and the checks are what catch it.
+
+A conflict the author can't resolve without a product or design choice is a Needs human item. The cost is accepted: each merge re-runs CI on the other open PRs, and a PR review whenever a rebase isn't clean.
+
+With Q4 (b), only one PR is open at a time, so this applies to that PR and to the next local branch before it opens.
+
+## Instruction-file review
+
+`AGENTS.md` and `CLAUDE.md` steer every later session, and a code reviewer reads them as prose, not as instructions an agent must follow. So a PR that changes either file also gets an instruction-file review before it merges:
+
+- Run it in a fresh session over the change, with a skill for rules files (this pack's `context-engineering`), plus this skill when the change touches the Pull requests section.
+- Its findings go through the local rounds like any other, and count toward the same round limit.
+- Record the skills used, the verdict, and the head SHA it covered under Evidence.
+- Like the PR reviewer's verdict, it covers one head, and it carries over after a clean rebase.
 
 ## What the host can enforce
 
