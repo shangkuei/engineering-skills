@@ -99,10 +99,11 @@ With squash merges, every merge to the base branch leaves the other open PRs beh
 
 1. Move the PR to draft.
 2. Record the PR's pushed head as the old head: `git rev-parse origin/<branch>`. Local `HEAD` must equal it, so push or drop unpushed commits first; otherwise the carry-over below would cover commits the reviewer never saw. Rebase onto `origin/<base>`, then run the full local checks.
-3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase. Then push once with `git push --force-with-lease=<branch>:<old-head>`. A bare `--force-with-lease` after a fetch compares against the value just fetched, so it protects nothing.
-4. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
-5. Mark the PR ready once the raise checklist holds on the new head.
-6. Request the PR reviewer on the new head SHA, unless the rebase was clean and the old head had the reviewer's clean verdict (directly or through earlier clean rebases).
+3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase.
+4. Push once, whether or not there was a fix, with `git push --force-with-lease=<branch>:<old-head>`. A bare `--force-with-lease` after a fetch compares against the value just fetched, so it protects nothing.
+5. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
+6. Mark the PR ready once the raise checklist holds on the new head.
+7. Request the PR reviewer on the new head SHA, unless the rebase was clean and the old head had the reviewer's clean verdict (directly or through earlier clean rebases).
 
 A rebase is **clean** when all of these hold:
 
@@ -124,7 +125,7 @@ Human approvals never carry over, under any Q1 option: the host dismisses them o
 
 `AGENTS.md` and `CLAUDE.md` steer every later session, and a code reviewer reads them as prose, not as instructions an agent must follow. So under every Q1 option, a PR that changes either file also gets an instruction-file review:
 
-- **When:** after the last local round, before the full local checks. A Fix it returns goes through a new local round, which counts toward the same round limit. Under Q1 (b) or (c), with no local rounds, run it before marking the PR ready.
+- **When:** after the last local round, before the full local checks. A Fix it returns goes through a new local round, which counts toward the same round limit. Under Q1 (b), (c), or (d), with no local rounds, run it before marking the PR ready.
 - **What:** a fresh session over the change, with the review handoff in [review-handoff.md](review-handoff.md), using a skill for rules files (this pack's `context-engineering`), plus this skill when the change touches the Pull requests section.
 - **Record:** the skills used, the verdict, and the head SHA it covered under Evidence. Put it in the raise checklist, so the PR isn't marked ready without it.
 - **Run it again** when a fix, or a rebase that wasn't clean, changes either file. Other commits and clean rebases leave it standing; the merge gate asks that it ran after the last change to either file, a clean rebase not counting as a change.

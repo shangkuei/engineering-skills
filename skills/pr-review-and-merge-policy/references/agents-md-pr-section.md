@@ -40,7 +40,7 @@ These rules apply to every PR, whoever or whatever opens it.
 - A reviewing agent gets the base and head SHAs, the `--stat` file list, and the requirements, not the author's session. It stays read-only and reports findings as blocking or non-blocking with `file:line`. It posts comment reviews only, never approvals or request-changes reviews, and states its verdict (clean, or blocking findings) in the review or comment body. A request-changes review would stay blocking until someone dismisses it, even after the fix.
 - A clean review whose file list doesn't match the PR's diff is a failed review. Run it again.
 - An approval covers its head commit. New commits need a fresh review of those commits; after a rebase, review the whole range again. [Review loop] The exception is the PR reviewer's clean verdict, which carries over a clean rebase (see Keeping open PRs current); human approvals never carry over.
-- **Agent instruction files.** A PR that changes `AGENTS.md` or `CLAUDE.md` also gets an instruction-file review, after the last local round and before the full local checks: a fresh session over the change, with the review handoff above, using [a rules-file skill, e.g. `context-engineering`], plus `pr-review-and-merge-policy` when the change touches this section. A Fix it returns goes through a new local round, which counts toward the round limit. Record the skills used, the verdict, and the head SHA it covered in the PR body. Run it again when a fix, or a rebase that wasn't clean, changes either file. If it can't run, name it under Not verified, tell the maintainer, and don't mark the PR ready.
+- **Agent instruction files.** A PR that changes `AGENTS.md` or `CLAUDE.md` also gets an instruction-file review, [Review loop] after the last local round and before the full local checks [Q1 b, c, d: before marking the PR ready]: a fresh session over the change, with the review handoff above, using [a rules-file skill, e.g. `context-engineering`], plus `pr-review-and-merge-policy` when the change touches this section. A Fix it returns goes through a new local round, which counts toward the round limit. Record the skills used, the verdict, and the head SHA it covered in the PR body. Run it again when a fix, or a rebase that wasn't clean, changes either file. If it can't run, name it under Not verified, tell the maintainer, and don't mark the PR ready.
 - Answering review: ask about every unclear comment before changing anything; check each comment against the code; push back with evidence when it is wrong. Close each thread with fix, commit, push, a reply naming the commit SHA, then resolve.
 - Owned paths need their CODEOWNERS owner: [CI config, auth, migrations, infra, dependency manifests, AGENTS.md, CODEOWNERS, the PR template].
 
@@ -64,10 +64,11 @@ An agent merges only under this policy or an explicit instruction for this PR. A
 
 1. Move the PR to draft.
 2. Record the PR's pushed head as the old head: `git rev-parse origin/<branch>`. Local `HEAD` must equal it, so push or drop unpushed commits first. Rebase onto `origin/[default branch]`, then run the full local checks.
-3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase. Then push once with `git push --force-with-lease=<branch>:<old-head>`, so a push made since you recorded the old head is not overwritten.
-4. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
-5. Mark the PR ready once the raise checklist holds on the new head.
-6. Request [PR reviewer] for the new head SHA, unless the rebase was clean and the old head had its clean verdict (directly or through earlier clean rebases).
+3. If a check fails, that is a Fix item: take it through the local rounds and commit the fix on top of the rebase.
+4. Push once, whether or not there was a fix, with `git push --force-with-lease=<branch>:<old-head>`, so a push made since you recorded the old head is not overwritten.
+5. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
+6. Mark the PR ready once the raise checklist holds on the new head.
+7. Request [PR reviewer] for the new head SHA, unless the rebase was clean and the old head had its clean verdict (directly or through earlier clean rebases).
 
 A rebase is clean when it had no conflicts, `git range-diff origin/[default branch] <old-head> HEAD` shows every commit patch-identical (`=`), and the full local checks pass on the new head with no fix. Then [PR reviewer]'s clean verdict on the old head carries over to the new one. A head is linked to the reviewed one only by clean rebases when every rebase since has a rebase comment showing an all-`=` range-diff and passing checks. Required checks still have to be green on the new head. A conflict that needs a product or design choice is Needs human.
 
