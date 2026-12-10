@@ -73,6 +73,7 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
   - [ ] When a skill's behavior changed: the `skill-creator` review ran after the last local round and is recorded in the body.
+  - [ ] When `AGENTS.md` or `CLAUDE.md` changed: the instruction-file review ran after the last local round and is recorded in the body.
   - [ ] Anything not verified is named in the body, with the reason.
 - Never push to a branch you did not open unless its author asked.
 
@@ -93,26 +94,50 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - **Record:** pass rates and what the evals showed under Evidence; its findings and their classification under Review rounds.
   - **Unavailable** (no Claude Code, or no `skill-creator`): name it under Not verified, tell the maintainer, and don't mark the PR ready.
   - Run it again if a later fix changes what the skill tells an agent to do.
+- **Agent instruction files.** When a PR changes `AGENTS.md` or `CLAUDE.md`, review that change with an instruction-file review too:
+  - **When:** after the last local round, before the full local checks, as for the `skill-creator` review. A Fix it returns is fixed in a new local round, which counts toward the 3-round limit.
+  - **What:** a fresh Claude Code session over the change, given the base and head SHAs, the `--stat` file list, and what the change is for, nothing from the authoring session. It reviews with this pack's `context-engineering` skill, plus `pr-review-and-merge-policy` when the change touches this Pull requests section.
+  - **Record:** the skills used, the verdict, and the head SHA it covered under Evidence; its findings and their classification under Review rounds.
+  - **Unavailable** (no Claude Code): name it under Not verified, tell the maintainer, and don't mark the PR ready.
+  - Run it again if a later fix changes `AGENTS.md` or `CLAUDE.md`. Other later commits and clean rebases don't need a new run.
 - **PR review.** Codex is the default PR reviewer. The reviewer must run in a fresh session with no memory of the authoring session; it doesn't have to be a different model, so Codex may review a PR that Codex wrote. After pushing, comment `@codex review` on the PR, and post it again for every new head SHA, except after a clean rebase (see Keeping open PRs current); a review covers only the commit it was run on. Skip the comment only if Codex is already reviewing this exact head.
-- **Reading Codex's result.** Its reply names the reviewed commit; a verdict on an older commit doesn't count.
-  - **Clean:** "Didn't find any major issues" on the current head SHA, or on an earlier head linked to it only by clean rebases, with no new inline comments. If the reply names no commit, it counts only when it came after the latest `@codex review` and nothing was pushed since.
+- **Reading Codex's result.** Its reply names the reviewed commit; a verdict on an older commit doesn't count, unless that commit is linked to the head only by clean rebases (see Keeping open PRs current).
+  - **Clean:** "Didn't find any major issues" on the current head SHA, or on an earlier head linked to it only by clean rebases, with no new inline comments. If the reply names no commit, it counts only when it came after the latest `@codex review` and nothing was pushed since, so it never carries over a rebase.
   - **Findings:** each inline comment is one finding, nits included. Take it back to the local rounds, weigh and classify it, fix forward, reply on its thread with the fixing commit SHA, resolve it, and post `@codex review` again on the new head.
   - **No review:** any other outcome (a reply asking to set up an environment, a usage-limit or error reply, or no reply) means no review ran. Tell the maintainer and don't merge.
-- **Agent instruction files.** A PR that changes `AGENTS.md` or `CLAUDE.md` also gets an instruction-file review: a fresh Claude Code session over the change with this pack's `context-engineering` skill, plus `pr-review-and-merge-policy` when the change touches this Pull requests section. Take its findings through the local rounds like any other, and record the skills used, the verdict, and the head SHA it covered under Evidence. It carries over after a clean rebase, like Codex's review.
 - A clean review whose file list doesn't match the PR's diff is a failed review. Run it again.
 - Record the rounds, and every declined or deferred finding with its reason, in the PR body.
 - Answering review: ask about every unclear comment before changing anything; check each against the code; push back with evidence when it is wrong.
+
+### Keeping open PRs current
+
+Every squash merge moves `main` and leaves the other open PRs behind it. The agent working on an open PR checks that its branch still contains the `main` tip (`git fetch origin && git merge-base --is-ancestor origin/main HEAD`) when a session starts work on the PR, after another PR merges during the session, and before checking the merge gates. If it doesn't, rebase right away, not only at merge time:
+
+1. Move the PR to draft.
+2. Record the PR's pushed head as the old head: `git rev-parse origin/<branch>`. Local `HEAD` must equal it, so push or drop unpushed commits first. Rebase onto `origin/main`, then run the full local checks.
+3. If a check fails, that is a Fix item: take it through the local rounds and push the fix with the rebase. Then push with `git push --force-with-lease=<branch>:<old-head>`, so a push made since you recorded the old head is not overwritten.
+4. Comment on the PR with the old and new head SHAs, the range-diff output, and the local check results.
+5. Mark the PR ready once the raise checklist holds on the new head.
+6. Unless the rebase was clean, comment `@codex review` for the new head SHA.
+
+A rebase is clean when all of these hold:
+
+- It had no conflicts.
+- `git range-diff origin/main <old-head> HEAD` shows every commit patch-identical (`=`).
+- The full local checks pass on the new head with no fix.
+
+After a clean rebase, Codex's clean review of the old head carries over to the new head. A head is linked to the reviewed one only by clean rebases when every rebase since has a rebase comment showing an all-`=` range-diff and passing checks. Anything else (a conflict, a changed commit, a fix, or no clean verdict on the old head) needs `@codex review` on the new head. A conflict that can't be resolved without a product or design choice is a Needs human item.
 
 ### Merging
 
 A PR merges only when all of these are true on its head commit:
 
 - [ ] Codex's latest review is clean ("Didn't find any major issues") on this exact head SHA, or on an earlier head linked to it only by clean rebases.
-- [ ] The branch contains the `main` tip.
+- [ ] The branch contains the `main` tip: `git fetch origin && git merge-base --is-ancestor origin/main HEAD`.
 - [ ] No review thread is unresolved, and no review requests changes.
 - [ ] The local checks passed on this commit.
 - [ ] Not a draft, and the title has no WIP or DO NOT MERGE marker.
-- [ ] A change to `AGENTS.md` or `CLAUDE.md` had the instruction-file review come back clean, or its findings closed through the local rounds, on this head or one linked to it only by clean rebases.
+- [ ] A change to `AGENTS.md` or `CLAUDE.md` had its instruction-file review run after the last commit that changed either file, and it came back clean or every finding was classified in the local rounds.
 - [ ] A change to a human-only path has the maintainer's approval in this conversation or on the PR.
 
 Who merges: the authoring agent, once the above holds. Merge pinned to the head the conditions above were checked on (after a clean rebase, the new head, not the one Codex reviewed), so a later push makes the merge fail: `gh api -X PUT repos/shangkuei/engineering-skills/pulls/<n>/merge -f sha=<head-sha> -f merge_method=squash`. An approval from an earlier conversation does not carry over to a new PR.
@@ -121,21 +146,6 @@ Merge method: squash only; the repository allows no other method, and the branch
 
 Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
 
-**Keeping open PRs current.** Whenever `main` gets a new commit, every open PR whose branch no longer contains the `main` tip is rebased by the agent that authored it, promptly, not only at merge time:
-
-1. Move the PR to draft.
-2. Record the old head (`git rev-parse HEAD`), run `git fetch origin`, rebase onto `origin/main`, then run the full local checks.
-3. Push with `git push --force-with-lease`, and note the rebase in a PR comment.
-4. Mark the PR ready once the raise checklist holds on the new head, then comment `@codex review` for the new head SHA, unless the rebase was clean.
-
-A rebase is clean when all of these hold, and then Codex's clean review of the old head carries over to the new one:
-
-- The rebase had no conflicts.
-- `git range-diff origin/main <old-head> HEAD` shows every commit patch-identical (`=`).
-- The full local checks pass on the new head.
-
-Post the range-diff output and the local check results in the rebase comment. If any of the three fails, or Codex never came back clean on the old head, request `@codex review` as above. A conflict that can't be resolved without a product or design choice is a Needs human item.
-
 Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 
-Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally.
+Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally. Prompt rebasing relies on the agent noticing that `main` moved; the "contains the `main` tip" gate is the backstop. A review carried over a clean rebase never saw the PR combined with what landed on `main`, and with no CI only the local checks guard against a semantic conflict there; that risk is accepted.
