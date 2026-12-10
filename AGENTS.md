@@ -52,3 +52,55 @@ Run `route_eval.py` from a directory that has no project `.claude/`, so only the
 ## Git
 
 Use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, ...). Keep a port, a trigger change, and an unrelated edit in separate commits.
+
+## Pull requests
+
+These rules apply to every PR, whoever opens it. The default is a review loop: the agent reviews locally, Codex reviews the PR, and the agent merges once the review is clean. The maintainer is asked only when the loop can't settle something, and for the human-only paths below.
+
+### Raising
+
+- Branch from `main` as `<type>/<short-topic>` (agent sessions may use their assigned `claude/...` branch). Keep a port, a trigger change, and an unrelated edit in separate PRs.
+- Size counts changed code lines only; skill prose under `skills/`, docs, evals, tests, and generated files don't count.
+  - Up to 1,000 code lines by default. Medium, 500 to 1,000, is the usual size for a feature; smaller is fine.
+  - Large, 1,000 to 1,500 code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
+  - Over 1,500: split into sequential PRs.
+- Open as a draft. Mark ready only when all of these hold:
+  - [ ] The local review rounds below have ended with nothing left to fix.
+  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
+  - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
+  - [ ] Anything not verified is named in the body, with the reason.
+- Never push to a branch you did not open unless its author asked.
+
+### Reviewing
+
+- **Local rounds, before pushing.** Each round, run `/code-review` (or this pack's `review` skill) on `main...HEAD` in a fresh context: give the reviewer the base and head SHAs, the `--stat` file list, and what the change is for, nothing from the authoring session.
+- **Weigh every finding** before acting on it: how likely the case is, what happens when it occurs, what the fix costs the skill or script (complexity, risk, new state), and whether it is one instance of a class.
+- **Classify every finding** as exactly one of:
+  - **Fix**: correct and in scope. Fix it in this round.
+  - **Decline**: wrong for this repo, or rare and low impact with a fix that costs more than the failure. Write down the evidence or the weighing.
+  - **Defer**: correct but out of scope, including a systematic fix for a whole class. Open a follow-up issue that lists the sites.
+  - **Needs human**: a product or design choice, a conflict with something the maintainer decided, or a finding that comes back after it was fixed or declined.
+- Stop when a round returns no Fix items. Ask the maintainer, with the open items and their history, on any Needs human item or after 3 rounds that still return blocking findings. Rounds count across the whole PR.
+- During rounds, run only the checks a fix touched. Run the full local checks once, after the last round and right before the push.
+- **PR review.** After pushing, comment `@codex review` on the PR. Findings go back to the local rounds: classify them the same way, push the fixes, reply on each thread with the fixing commit SHA, resolve it, and request `@codex review` again on the new head.
+- A clean review whose file list doesn't match the PR's diff is a failed review. Run it again.
+- Record the rounds, and every declined or deferred finding with its reason, in the PR body.
+- Answering review: ask about every unclear comment before changing anything; check each against the code; push back with evidence when it is wrong.
+
+### Merging
+
+A PR merges only when all of these are true on its head commit:
+
+- [ ] Codex's latest review is clean ("Didn't find any major issues") on this exact head SHA.
+- [ ] No review thread is unresolved, and no review requests changes.
+- [ ] The local checks passed on this commit.
+- [ ] Not a draft, and the title has no WIP or DO NOT MERGE marker.
+- [ ] A change to a human-only path has the maintainer's approval in this conversation or on the PR.
+
+Who merges: the authoring agent, once the above holds. Merge with the reviewed SHA so a later push makes the merge fail: `gh api -X PUT repos/shangkuei/engineering-skills/pulls/<n>/merge -f sha=<reviewed-sha> -f merge_method=squash`. An approval from an earlier conversation does not carry over to a new PR.
+
+Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
+
+Fix forward: a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
+
+Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally.

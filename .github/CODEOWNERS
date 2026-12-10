@@ -1,0 +1,10 @@
+# Human-only paths (see AGENTS.md, Pull requests). These hold the checks and
+# the rules themselves, so a change needs the maintainer even when review is clean.
+/.githooks/      @adavis10006
+/scripts/        @adavis10006
+/.claude/        @adavis10006
+/.github/        @adavis10006
+/AGENTS.md       @adavis10006
+/CLAUDE.md       @adavis10006
+/LICENSE         @adavis10006
+/docs/licenses/  @adavis10006
