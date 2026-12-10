@@ -94,7 +94,9 @@ DEFAULT if unsure: one concern per PR. Count only code lines: tests, docs, gener
 and lockfiles don't count. Up to 1,000 changed code lines by default: medium, 500 to 1,000,
 is the usual size for a feature, and smaller is fine.
 Large, 1,000 to 1,500, needs the human's explicit approval for that PR before it opens.
-Past 1,500, split it. Open as a draft; mark ready only when the raise checklist holds.
+Past 1,500, split it. Open as a draft; mark ready only once the raise checklist
+(local checks included) holds on the pushed head; move it back to draft whenever
+local work (a finding, a bug, a failing or pending local check) starts again.
 Why count code only: tests and docs make a change easier to review, so a size limit that
 counts them pushes agents to cut exactly the parts a reviewer needs.
 ```
@@ -116,7 +118,7 @@ For Q1 (a), write the loop from [references/review-loop.md](references/review-lo
 - **Local rounds before push.** Each round, a fresh local reviewer reads `base...HEAD`. Every finding is first weighed (how likely it is, what happens when it does, what the fix costs the system, and whether it is one instance of a class), then classified as Fix, Decline (wrong, or too rare and minor to justify the fix, with the reasoning), Defer (valid but out of scope, including a systematic fix for a whole class, as a follow-up issue), or Needs human. Fix the Fix items and run the next round. Stop when a round has nothing to fix.
 - **Escalate** to the human on any Needs human item, after three rounds that still return blocking findings, or when a fixed or declined finding comes back.
 - **Local CI once**, after the last round and right before the push, with focused tests for each fix during the rounds.
-- **PR review.** Push, open the PR, and request the PR reviewer, in a fresh session, on the head SHA. With Codex, that is a `@codex review` comment, posted again for every new head SHA; see [references/review-loop.md](references/review-loop.md) for how to read its result. Clean means check the merge gates and merge. Findings go back to the local rounds, and the round count carries over.
+- **PR review.** Push, open the PR as a draft, mark it ready once the raise checklist (local checks included) holds on the pushed head, and request the PR reviewer, in a fresh session, on the head SHA. With Codex, that is a `@codex review` comment, posted again for every new head SHA; see [references/review-loop.md](references/review-loop.md) for how to read its result. Clean means check the merge gates and merge. Findings move the PR back to draft and go back to the local rounds, and the round count carries over.
 
 For every option, the review handoff needs two halves, both in [references/review-handoff.md](references/review-handoff.md):
 
@@ -169,7 +171,7 @@ The Merging part of the policy lists these, adjusted to the answers. All hold on
 8. The title has no WIP, DRAFT, or DO NOT MERGE marker, and the PR is not a draft.
 9. Whoever merges has the authority Q1 gave. For an agent, that is the written policy or an explicit instruction for this PR; an approval from an earlier conversation does not carry over.
 
-**Fix forward.** A red check is fixed with a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto the base tip, and say so in a PR comment when you do. Keep or move the PR to draft while a fix is in flight.
+**Fix forward.** A red check is fixed with a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto the base tip, and say so in a PR comment when you do. Move the PR back to draft while a fix is in flight, and mark it ready again once the fix is pushed and the raise checklist holds on the new head.
 
 ## Risk tiers
 

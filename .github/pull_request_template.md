@@ -8,7 +8,7 @@
 
 ## Evidence
 
-<!-- Checks run and their results: shared-refs, unit tests, routing eval (base vs head) when a trigger changed. -->
+<!-- Checks run and their results: shared-refs, unit tests, routing eval (base vs head) when a trigger changed, skill-creator pass rates (head vs main) when a skill's behavior changed. -->
 
 ## Review rounds
 
@@ -26,5 +26,6 @@
 
 - [ ] One concern; within the size rule in AGENTS.md (or large with approval noted)
 - [ ] Local checks passed once, after the last review round
+- [ ] Changes a skill's behavior: skill-creator review recorded under Evidence
 - [ ] Touches a human-only path: maintainer approval noted
 - [ ] Codex review clean on the head SHA before merge

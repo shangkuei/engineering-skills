@@ -64,10 +64,15 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - Up to 1,000 code lines by default. Medium, 500 to 1,000, is the usual size for a feature; smaller is fine.
   - Large, 1,000 to 1,500 code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
   - Over 1,500: split into sequential PRs.
-- Open as a draft. Mark ready only when all of these hold:
+- Open as a draft. The draft state then tracks the local work, in both directions:
+  - **Ready** only once all of the items below hold on the pushed head.
+  - **Back to draft** as soon as local work starts again: a review finding to weigh or fix, a bug, a red or pending local check. It stays a draft until the items below hold again on the pushed head.
+
+  Raise checklist:
   - [ ] The local review rounds below have ended with nothing left to fix.
   - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
+  - [ ] When a skill's behavior changed: the `skill-creator` review ran after the last local round and is recorded in the body.
   - [ ] Anything not verified is named in the body, with the reason.
 - Never push to a branch you did not open unless its author asked.
 
@@ -82,6 +87,12 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
   - **Needs human**: a product or design choice, a conflict with something the maintainer decided, or a finding that comes back after it was fixed or declined.
 - Stop when a round returns no Fix items. Ask the maintainer, with the open items and their history, on any Needs human item or after 3 rounds that still return blocking findings. Rounds count across the whole PR.
 - During rounds, run only the checks a fix touched. Run the full local checks once, after the last round and right before the push.
+- **Skill changes.** When a PR changes what a skill tells an agent to do (its `SKILL.md` or references, not a typo fix), review that skill with Claude Code's `skill-creator` skill too:
+  - **When:** after the last local round, before the full local checks. A Fix it returns is fixed in a new local round, which counts toward the 3-round limit; then the full local checks run once, right before the push.
+  - **What:** one pass of its eval loop, with 2 or 3 test prompts, comparing the changed skill against `main`'s copy (`git archive main skills/<name>` into a scratch folder), or against no skill for a new one. Run both from a directory with no project `.claude/`, so the symlinked working copy doesn't leak into the baseline. Skip its viewer and description optimization: a description change is a trigger change and goes in its own PR with the routing eval. For a `references/shared/` sync, review one skill that uses the file.
+  - **Record:** pass rates and what the evals showed under Evidence; its findings and their classification under Review rounds.
+  - **Unavailable** (no Claude Code, or no `skill-creator`): name it under Not verified, tell the maintainer, and don't mark the PR ready.
+  - Run it again if a later fix changes what the skill tells an agent to do.
 - **PR review.** Codex is the default PR reviewer. The reviewer must run in a fresh session with no memory of the authoring session; it doesn't have to be a different model, so Codex may review a PR that Codex wrote. After pushing, comment `@codex review` on the PR, and post it again for every new head SHA; a review covers only the commit it was run on. Skip the comment only if Codex is already reviewing this exact head.
 - **Reading Codex's result.** Its reply names the reviewed commit; a verdict on an older commit doesn't count.
   - **Clean:** "Didn't find any major issues" on the current head SHA, with no new inline comments. If the reply names no commit, it counts only when it came after the latest `@codex review` and nothing was pushed since.
@@ -105,6 +116,6 @@ Who merges: the authoring agent, once the above holds. Merge with the reviewed S
 
 Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
 
-Fix forward: a new commit on the same branch. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
+Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 
 Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. There is no CI on `main`, so "main is green" is checked locally.
