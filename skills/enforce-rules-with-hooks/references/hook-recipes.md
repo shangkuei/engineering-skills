@@ -51,7 +51,7 @@ BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+
 PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
 # Global options whose value may be the next word (git matches these exactly, with no abbreviations).
 GLOBAL_WITH_VALUE = ("-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
-                     "--attr-source")
+                     "--attr-source", "--shallow-file")
 # Long options of `git commit -h` and `git push -h`: 1 takes a value that may be the next word, 0 takes none,
 # and "?" takes one only after `=`. Git accepts any unambiguous prefix, and --no-<name> for each of them.
 LONG = {
@@ -152,17 +152,21 @@ def long_option(sub, word):
     return (hits[0], spellings[hits[0]]) if len(hits) == 1 else (name, 0)
 
 def git_call(seg):
-    """(subcommand, global options and -c values, subcommand options, positional args) for git commit or push.
+    """(subcommand, -c values and any --config-env, subcommand options, positional args) for git commit or push.
     Options come back in full, as --name or --name=value, whatever abbreviation was typed."""
     k = program(seg)
     if k is None or seg[k] != "git":   # `echo git push -f` is not a push
         return None
     rest, globals_, i = seg[k + 1:], [], 0
     while i < len(rest) and rest[i].startswith("-"):   # global options before the subcommand
-        globals_.append(rest[i].lower())
-        if rest[i] in GLOBAL_WITH_VALUE:
+        opt = rest[i]
+        if opt in GLOBAL_WITH_VALUE:
             i += 1
-            globals_.append(rest[i].lower() if i < len(rest) else "")
+        value = rest[i] if opt in GLOBAL_WITH_VALUE and i < len(rest) else opt.partition("=")[2]
+        if opt == "-c" or opt.startswith("-c") and opt != "-C":   # config set for this call only
+            globals_.append(value.lower() if opt == "-c" else opt[2:].lower())
+        elif opt.startswith("--config-env"):
+            globals_.append("--config-env")
         i += 1
     if i >= len(rest) or rest[i].lower() not in LONG:
         return None
@@ -170,7 +174,7 @@ def git_call(seg):
     for w in words:
         if skip:
             skip = False
-        elif w == "--":   # everything after it is a path or a ref
+        elif w in ("--", "--end-of-options"):   # everything after it is a path or a ref
             args.extend(words)
         elif w.startswith("--"):
             name, value = long_option(sub, w)

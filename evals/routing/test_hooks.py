@@ -122,7 +122,7 @@ class HookBypass(unittest.TestCase):
                     "git add x # stage\ngit push --no-verify", "git status\n# then push\ngit push --no-verify",
                     "git push origin a#b --no-verify", "git commit --no-verif -m x",
                     "git --git-dir /r/.git --work-tree /r commit --no-verify -m x",
-                    "git --namespace n --git-dir=/r/.git push --no-verify", "git commit --all --no-verify"]:
+                    "git --namespace n --git-dir=/r/.git push --no-verify", "git --shallow-file x commit --no-verify -m x", "git commit --all --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -136,7 +136,8 @@ class HookBypass(unittest.TestCase):
                     'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
                     "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t -n -m x",
                     "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b", "git --git-dir /r/.git status",
-                    "git commit -- --no-verify", "git commit --amend --no-edit --no-verbose",
+                    "git commit -- --no-verify", "git commit -m x --end-of-options --no-verify",
+                    "git --git-dir /w/hookspath/.git commit -m x", "git -C /work/hookspath-demo commit -m x", "git commit --amend --no-edit --no-verbose",
                     "git commit -m 'it'\''s # not --no-verify'"]:
             self.assertIsNone(blocked(cmd), cmd)
 
