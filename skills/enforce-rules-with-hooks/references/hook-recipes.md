@@ -37,52 +37,90 @@ import json, os, re, shlex, subprocess, sys
 # Paths only humans change. Include the hook wiring and scripts, or an agent can unwire the guard.
 PROTECTED_DIRS = ("scripts/", ".githooks/", ".github/", ".claude/", ".codex/")
 PROTECTED_FILES = ("AGENTS.md", "CLAUDE.md")
-BYPASS_MARKERS = ("--no-veri", "hookspath", "--config-env", "git_config", "allow_protected")
 HOOKS_PATH = ".githooks"
+# Bypass classes, matched only where git reads them, so a message or branch name that mentions one passes.
+NO_VERIFY = ("--no-veri", "--no-verif", "--no-verify")        # shortest unambiguous abbreviation up
+BYPASS_ENV = ("git_config", "allow_protected")                # VAR= names, lowercased
+COMMIT_SHORT_WITH_VALUE = set("mFCcSu")                       # -m msg, -F file, -uno, ...
+LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--reedit-message", "--author",
+                   "--date", "--fixup", "--squash", "--trailer", "--cleanup", "--untracked-files",
+                   "--pathspec-from-file", "--repo", "--push-option", "--receive-pack", "--exec")
 
 def repo_root(cwd):
-    return os.environ.get("CLAUDE_PROJECT_DIR") or subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True).stdout.strip() or cwd
+    # From the event's cwd first: in a worktree, $CLAUDE_PROJECT_DIR still names the main checkout.
+    return subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True,
+                          text=True).stdout.strip() or os.environ.get("CLAUDE_PROJECT_DIR") or cwd
 
-def git_calls(command):
-    """(subcommand, words) for each `git commit` or `git push` in the command, message values dropped."""
-    if "git" not in command:
-        return []
-    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()")
+def segments(command):
+    """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
+    for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
+        command = re.sub(rf"\n.*?\n\s*{tag}\s*(?=\n|$)", "\n", command, count=1, flags=re.S)
+    lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     try:
         words = list(lexer)
     except ValueError:   # unbalanced quotes, e.g. an apostrophe in a heredoc: fall back to plain words
         words = command.split()
-    segments = [[]]
-    for w in words:   # split chained commands, so `git commit -m x && ls -n` is two commands
-        segments.append([]) if set(w) <= set(";&|()") else segments[-1].append(w)
-    calls = []
-    for seg in segments:
-        sub = next((w for w in seg if w in ("commit", "push")), None)
-        if "git" not in seg or not sub:
+    segs = [[]]
+    for w in words:
+        segs.append([]) if set(w) <= set(";&|()") else segs[-1].append(w)
+    return segs
+
+def env_bypass(seg):
+    for w in seg:   # leading assignments, also after `export` or `env`
+        if w in ("export", "env"):
             continue
-        kept, skip = [], False
-        for w in seg:   # drop -m/-F values: a message may mention --no-verify
-            if skip:
-                skip = False
-            elif sub == "commit" and re.fullmatch(r"-[a-zA-Z]*[mF]", w) or w in ("--message", "--file"):
-                kept.append(w); skip = True
-            elif not w.startswith(("--message=", "--file=")) and not re.match(r"-[a-zA-Z]*[mF].", w):
-                kept.append(w)
-        calls.append((sub, [w.lower() for w in kept]))
-    return calls
+        m = re.match(r"([A-Za-z_]\w*)=", w)
+        if not m:
+            return False
+        if any(b in m.group(1).lower() for b in BYPASS_ENV):
+            return True
+    return False
 
-def no_hook_bypass(calls):
-    for sub, words in calls:
-        # `git commit -n` (alone or in a cluster such as -nm) is --no-verify; `git push -n` is a dry run.
-        short_n = sub == "commit" and any(re.fullmatch(r"-[a-z]*n[a-z]*", w) for w in words)
-        if short_n or any(m in w for w in words for m in BYPASS_MARKERS):
-            return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, GIT_CONFIG_*, "
-                    "or ALLOW_PROTECTED). Fix what the hook reports instead.")
+def git_call(seg):
+    """(subcommand, -c values and global options, subcommand options) for git commit or push, else None."""
+    if "git" not in seg:
+        return None
+    rest, globals_, i = seg[seg.index("git") + 1:], [], 0
+    while i < len(rest) and rest[i].startswith("-"):   # global options before the subcommand
+        globals_.append(rest[i].lower())
+        if rest[i] in ("-c", "-C", "--config-env"):
+            i += 1
+            globals_.append(rest[i].lower() if i < len(rest) else "")
+        i += 1
+    if i >= len(rest) or rest[i] not in ("commit", "push"):
+        return None
+    sub, opts, skip = rest[i], [], False
+    for w in rest[i + 1:]:
+        if skip:
+            skip = False
+        elif w.startswith("--"):
+            name = w.split("=", 1)[0].lower()
+            opts.append(name)
+            skip = "=" not in w and name in LONG_WITH_VALUE
+        elif w.startswith("-") and len(w) > 1:
+            for j, ch in enumerate(w[1:]):   # a short cluster such as -nm or -uno
+                opts.append("-" + ch)
+                if sub == "commit" and ch in COMMIT_SHORT_WITH_VALUE or sub == "push" and ch == "o":
+                    skip = j == len(w) - 2   # value in the next word when nothing follows the letter
+                    break
+    return sub, globals_, opts
 
-def git_hooks_enabled(calls, root):
-    if not calls:
+def git_calls(command):
+    return [c for c in (git_call(seg) for seg in segments(command)) if c] if "git" in command else []
+
+def no_hook_bypass(command):
+    if any(env_bypass(seg) for seg in segments(command)):
+        return "Don't set GIT_CONFIG_* or ALLOW_PROTECTED; they switch the repo's git hooks off."
+    for sub, globals_, opts in git_calls(command):
+        # `git commit -n` is --no-verify; `git push -n` is a dry run.
+        if (any(o in NO_VERIFY for o in opts) or sub == "commit" and "-n" in opts
+                or "--config-env" in globals_ or any("hookspath" in g for g in globals_)):
+            return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, or --config-env). "
+                    "Fix what the hook reports instead.")
+
+def git_hooks_enabled(command, root):
+    if not git_calls(command):
         return None
     hooks_path = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=root,
                                 capture_output=True, text=True).stdout.strip()
@@ -112,8 +150,8 @@ def check(event):
     root = repo_root(cwd)
     name, tool_input = event.get("tool_name") or "", event.get("tool_input") or {}
     if name == "Bash":
-        calls = git_calls(tool_input.get("command") or "")
-        return no_hook_bypass(calls) or git_hooks_enabled(calls, root)
+        command = tool_input.get("command") or ""
+        return no_hook_bypass(command) or git_hooks_enabled(command, root)
     return no_protected_edit(edited_paths(name, tool_input), cwd, root)
 
 def main():
@@ -182,12 +220,13 @@ CHECK = ["make", "check"]   # the repo's fast check command
 def check(event):
     if isinstance(event, dict) and event.get("stop_hook_active"):
         return None   # already sent back once; let it stop and report
-    status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
+    cwd = event.get("cwd") if isinstance(event, dict) else None
+    status = subprocess.run(["git", "status", "--porcelain"], cwd=cwd, capture_output=True, text=True)
     if status.returncode != 0:
         raise RuntimeError("git status failed")
     if not status.stdout.strip():
         return None
-    res = subprocess.run(CHECK, capture_output=True, text=True)
+    res = subprocess.run(CHECK, cwd=cwd, capture_output=True, text=True)
     if res.returncode != 0:
         return (f"`{' '.join(CHECK)}` fails on your uncommitted changes. Fix it, or tell the user why not, "
                 f"before finishing.\n{res.stdout[-2000:]}{res.stderr[-2000:]}")
@@ -252,7 +291,7 @@ if hits:
              ". Ask first; the maintainer commits them with ALLOW_PROTECTED=1.")
 ```
 
-An escape hatch like `ALLOW_PROTECTED` is for humans. The agent guard lists `allow_protected` among its bypass markers so an agent can't set it for itself.
+An escape hatch like `ALLOW_PROTECTED` is for humans. The agent guard blocks any command that sets it (`BYPASS_ENV`), so an agent can't set it for itself.
 
 ### pre-push: no direct push to main
 
@@ -302,6 +341,8 @@ python3 .githooks/commit-msg "$1"
 ```
 
 ## Proving a hook
+
+Run these in a scratch clone with `core.hooksPath` already set (`git config core.hooksPath .githooks`); otherwise the guard's hooks-enabled rule blocks the clean controls too.
 
 ```bash
 # Agent hook: feed it the JSON the harness would send.

@@ -103,7 +103,7 @@ Agent hooks go in the project's committed settings so every session gets them: `
 A hook nobody has seen fail is a hook nobody knows works. For each one:
 
 1. **Fails on a real violation.** Replay a past instance from history (`git log` for a bad commit message, an old diff that touched a protected path) or reproduce one. For an agent hook, pipe the JSON the harness sends into the script and check exit 2 and the message.
-2. **Passes on a clean control.** A good commit, an allowed path, an ordinary command.
+2. **Passes on a clean control.** A good commit, an allowed path, an ordinary command, and the near misses that look like a violation but aren't (a commit message or branch name that mentions the banned flag). Prove the hooks in a scratch clone with them switched on, since Step 4 switches them on in the real repo last.
 3. **Blocks each bypass spelling** it claims to cover.
 4. **Fails closed** when its input is missing or malformed, if it blocks.
 
