@@ -15,7 +15,8 @@ permissions:
 
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; every commit on main keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -51,7 +52,9 @@ jobs:
             if ! python3 .githooks/commit-msg --title "$RUNNER_TEMP/title"; then status=1; fi
           fi
           if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
-            for c in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+            # The PR's base can trail main; start from the merge base so only the PR's own commits count.
+            base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+            for c in $(git rev-list --no-merges "$base..$HEAD_SHA"); do
               git log -1 --format=%B "$c" > "$RUNNER_TEMP/msg"
               echo "$(git log -1 --format='%h %s' "$c")"
               check "$RUNNER_TEMP/msg"

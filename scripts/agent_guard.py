@@ -107,7 +107,7 @@ def git_hooks_enabled(command, root):
         return None
     hooks_path = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=root,
                                 capture_output=True, text=True).stdout.strip()
-    if not hooks_path:   # not cloned, so a fresh clone runs no git hooks
+    if not hooks_path:   # git config isn't cloned, so a fresh clone starts with no hooks path set
         return (f"The repo's git hooks are off in this clone. Run `git config core.hooksPath {HOOKS_PATH}`, "
                 "then retry.")
     if hooks_path != HOOKS_PATH:
