@@ -122,7 +122,8 @@ class HookBypass(unittest.TestCase):
                     "git add x # stage\ngit push --no-verify", "git status\n# then push\ngit push --no-verify",
                     "git push origin a#b --no-verify", "git commit --no-verif -m x",
                     "git --git-dir /r/.git --work-tree /r commit --no-verify -m x",
-                    "git --namespace n --git-dir=/r/.git push --no-verify", "git --shallow-file x commit --no-verify -m x", "git commit --all --no-verify"]:
+                    "git --namespace n --git-dir=/r/.git push --no-verify", "git --shallow-file x commit --no-verify -m x", "git -c include.path=/x.cfg commit -m x",
+                    "git -c includeIf.gitdir:/r/.path=/x.cfg push", "git commit --all --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):

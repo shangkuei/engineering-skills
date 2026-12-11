@@ -200,7 +200,8 @@ def no_hook_bypass(command):
     for sub, globals_, opts, _ in git_calls(command):
         # `git commit -n` is --no-verify; `git push -n` is a dry run.
         if ("--no-verify" in opts or sub == "commit" and "-n" in opts
-                or any(g.startswith("--config-env") or "hookspath" in g for g in globals_)):
+                or any(g.startswith(("--config-env", "include.", "includeif.")) or "hookspath" in g
+                       for g in globals_)):   # an included config file can set core.hooksPath too
             return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, or --config-env). "
                     "Fix what the hook reports instead.")
 
