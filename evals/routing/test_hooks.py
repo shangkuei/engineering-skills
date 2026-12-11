@@ -129,7 +129,9 @@ class HookBypass(unittest.TestCase):
                     "git config --replace-all core.hooksPath /dev/null && git commit -m x",
                     "git config core.hooksPath /x", "git config --unset core.hooksPath", "git config unset core.hooksPath",
                     "git config --global core.hooksPath /x", "git config set core.hooksPath /x",
-                    "git config include.path /x.cfg", "git config -f .git/config core.hooksPath /x", "git config --remove-section core", "git -C /r config core.hooksPath /x", "git commit --all --no-verify"]:
+                    "git config include.path /x.cfg", "git config -f .git/config core.hooksPath /x", "git config --remove-section core", "git config --renam foo core", "git config --typ path core.hooksPath /b",
+                    "git config --fil .git/config core.hooksPath /a", "git config --remov core",
+                    "git config set --value v core.hooksPath /x", "git -C /r config core.hooksPath /x", "git commit --all --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -144,7 +146,8 @@ class HookBypass(unittest.TestCase):
                     "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t -n -m x",
                     "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b", "git --git-dir /r/.git status",
                     "git commit -- --no-verify", "git config --get core.hooksPath", "git config core.hooksPath",
-                    "git config --local core.hooksPath .githooks", "git config --unset user.name", "git config --unset core.editor", "git config --unset-all score.value",
+                    "git config --local core.hooksPath .githooks", "git config --unset user.name", "git config --unset core.editor", "git config --unset-all score.value", "git config --get core.hooksPath x",
+                    "git config --get-regexp core.hooksPath x", "git config --default x --get core.hooksPath",
                     "if git push origin x; then echo ok; fi", "git config user.email a@b", "git commit -m x --end-of-options --no-verify",
                     "git --git-dir /w/hookspath/.git commit -m x", "git -C /work/hookspath-demo commit -m x", "git commit --amend --no-edit --no-verbose",
                     "git commit -m 'it'\''s # not --no-verify'"]:

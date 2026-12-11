@@ -69,9 +69,17 @@ LONG = {
              "recurse-submodules": 1, "thin": 0, "receive-pack": 1, "exec": 1, "set-upstream": 0, "progress": 0,
              "prune": 0, "verify": 0, "follow-tags": 0, "signed": "?", "atomic": 0, "push-option": 1,
              "ipv4": 0, "ipv6": 0},
+    # `git config -h`, plus value/url/comment from newer git (2.45+).
+    "config": {"global": 0, "system": 0, "local": 0, "worktree": 0, "file": 1, "blob": 1, "get": 0, "get-all": 0,
+               "get-regexp": 0, "get-urlmatch": 0, "replace-all": 0, "add": 0, "unset": 0, "unset-all": 0,
+               "rename-section": 0, "remove-section": 0, "list": 0, "fixed-value": 0, "edit": 0, "get-color": 0,
+               "get-colorbool": 0, "type": 1, "bool": 0, "int": 0, "bool-or-int": 0, "bool-or-str": 0, "path": 0,
+               "expiry-date": 0, "null": 0, "name-only": 0, "includes": 0, "show-origin": 0, "show-scope": 0,
+               "default": 1, "comment": 1, "value": 1, "url": 1, "all": 0, "regexp": 0},
 }
 # Short options: 1 takes a value that may be the next word, "?" takes only the rest of its word.
-SHORT = {"commit": {"m": 1, "F": 1, "C": 1, "c": 1, "t": 1, "u": "?", "S": "?"}, "push": {"o": 1}}
+SHORT = {"commit": {"m": 1, "F": 1, "C": 1, "c": 1, "t": 1, "u": "?", "S": "?"}, "push": {"o": 1},
+         "config": {"f": 1, "t": 1}}
 
 def repo_root(cwd):
     # From the event's cwd first: in a worktree, $CLAUDE_PROJECT_DIR still names the main checkout.
@@ -154,7 +162,8 @@ def long_option(sub, word):
     return (hits[0], spellings[hits[0]]) if len(hits) == 1 else (name, 0)
 
 def git_call(seg):
-    """(subcommand, -c values and any --config-env, subcommand options, positional args) for git commit or push.
+    """(subcommand, -c values and any --config-env, subcommand options, positional args) for git commit, push
+    or config.
     Options come back in full, as --name or --name=value, whatever abbreviation was typed."""
     k = program(seg)
     if k is None or seg[k] != "git":   # `echo git push -f` is not a push
@@ -170,8 +179,6 @@ def git_call(seg):
         elif opt.startswith("--config-env"):
             globals_.append("--config-env")
         i += 1
-    if i < len(rest) and rest[i].lower() == "config":   # its words, for config_writes
-        return "config", globals_, [], rest[i + 1:]
     if i >= len(rest) or rest[i].lower() not in LONG:
         return None
     sub, opts, args, skip, words = rest[i].lower(), [], [], False, iter(rest[i + 1:])
@@ -195,26 +202,24 @@ def git_call(seg):
             args.append(w)
     return sub, globals_, opts, args
 
-def git_calls(command, subs=tuple(LONG)):
+def git_calls(command, subs=("commit", "push")):
     calls = (git_call(seg) for seg in segments(command)) if "git" in command else ()
     return [c for c in calls if c and c[0] in subs]
 
-def config_writes(args):
-    """True when `git config` words change core.hooksPath (other than to .githooks) or add an include."""
-    words, skip = [], False
-    for w in args:   # drop options and the values of those that take the next word
-        if skip:
-            skip = False
-        elif w.startswith("-"):
-            skip = w in ("-f", "--file", "--blob", "--type", "--default", "--comment")
-        else:
-            words.append(w)
-    unsetting = "unset" in words[:1] or any(w.startswith("--unset") for w in args)
-    if words[:1] in (["set"], ["unset"]):   # git 2.46+ subcommand form
+def config_writes(opts, words):
+    """True when a `git config` call changes core.hooksPath (other than to .githooks) or adds an include."""
+    names = {o.split("=", 1)[0] for o in opts}
+    if words[:1] in (["get"], ["list"]) or names & {"--get", "--get-all", "--get-regexp", "--get-urlmatch",
+                                                     "--list", "-l"}:
+        return False
+    unsetting = words[:1] == ["unset"] or bool(names & {"--unset", "--unset-all"})
+    if words[:1] in (["set"], ["unset"], ["rename-section"], ["remove-section"]):   # git 2.46+ subcommands
+        names.add("--" + words[0])
         words = words[1:]
-    key = words[0].lower() if words else ""
-    if any(w.startswith(("--remove-section", "--rename-section")) for w in args):
-        return key == "core"
+    words = [w.lower() for w in words[:1]] + words[1:]
+    if names & {"--remove-section", "--rename-section"}:
+        return "core" in [w.lower() for w in words[:2]]
+    key = words[0] if words else ""
     if key.startswith(("include.", "includeif.")):
         return len(words) > 1 or unsetting
     if key == "core.hookspath":
@@ -222,7 +227,7 @@ def config_writes(args):
     return False
 
 def no_hook_bypass(command):
-    if any(config_writes(args) for _, _, _, args in git_calls(command, ("config",))):
+    if any(config_writes(opts, args) for _, _, opts, args in git_calls(command, ("config",))):
         return (f"Don't change core.hooksPath (or add a config include) from an agent session; the only "
                 f"supported value is `git config core.hooksPath {HOOKS_PATH}`.")
     if any(env_bypass(seg) for seg in segments(command)):
