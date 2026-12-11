@@ -128,6 +128,8 @@ def force_push_with_lease(command):
 
 def pinned_merge(command):
     for seg in segments(command):
+        k = program(seg)   # past `env`, `GH_REPO=...` and the like
+        seg = seg[k:] if k is not None else []
         if seg[:3] == ["gh", "pr", "merge"]:
             return ("Merge with the pinned API call instead: `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge "
                     "-f sha=<head-sha> -f merge_method=squash` (AGENTS.md, Merging).")

@@ -30,7 +30,7 @@ Exit 2 with the reason on stderr blocks a `PreToolUse` call in Claude Code and C
 
 ### Shared guard script
 
-One script serves all three harnesses. Each rule is a function that returns an error message or `None`. A complete working example, with tests, is this pack's own `scripts/agent_guard.py` and `evals/routing/test_hooks.py`.
+One script serves all three harnesses. Each rule is a function that returns an error message or `None`. A complete working example, with tests, is `scripts/agent_guard.py` and `evals/routing/test_hooks.py` in the [engineering-skills repository](https://github.com/shangkuei/engineering-skills).
 
 ```python
 #!/usr/bin/env python3
@@ -196,7 +196,9 @@ if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 ```
 
-`git_hooks_enabled` covers the gap that `core.hooksPath` isn't cloned, so a fresh clone (a new cloud session, say) runs no git hooks. It blocks and names the command rather than changing git config behind the user's back, so the step shows up in the transcript. Drop it if the repo uses a hook manager that installs itself.
+`git_hooks_enabled` covers the gap that `core.hooksPath` isn't cloned, so a fresh clone (a new cloud session, say) runs no git hooks. It blocks and names the command rather than changing git config behind the user's back, so the step shows up in the transcript. With a hook manager, the hooks don't run until its install step has run in the clone (`lefthook install`, `pre-commit install --hook-type commit-msg`, husky's `prepare` script); check for the manager's file in `.git/hooks/` instead and name that command.
+
+Hook managers have their own off-switches. Add the repo's to `BYPASS_ENV`: `LEFTHOOK=0` and `LEFTHOOK_EXCLUDE` for lefthook, `HUSKY=0` for husky, and `SKIP=` for the pre-commit framework.
 
 ### Wiring
 
@@ -247,7 +249,7 @@ if __name__ == "__main__":
 
 ### Stop hook: don't finish without the checks
 
-Blocks the end of a turn when files changed since the last commit and the check command hasn't passed on them. It lets the agent stop the second time, so it never loops.
+Blocks the end of a turn when files changed since the last commit and the check command hasn't passed on them. It lets the agent stop the second time, so it never loops. It runs the check from the repo root, since the agent may have `cd`'d into a subfolder.
 
 ```python
 #!/usr/bin/env python3
@@ -264,6 +266,10 @@ def check(event):
     if isinstance(event, dict) and event.get("stop_hook_active"):
         return None   # already sent back once; let it stop and report
     cwd = event.get("cwd") if isinstance(event, dict) else None
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True)
+    if top.returncode != 0:
+        raise RuntimeError("not inside a git work tree")
+    cwd = top.stdout.strip()
     status = subprocess.run(["git", "status", "--porcelain"], cwd=cwd, capture_output=True, text=True)
     if status.returncode != 0:
         raise RuntimeError("git status failed")
@@ -296,6 +302,32 @@ def main(argv):
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+```
+
+Wire the Stop hook with no matcher. Antigravity's `Stop` entries are flat handlers, not the matcher groups `PreToolUse` uses.
+
+`.claude/settings.json` and `.codex/hooks.json` (same shape):
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "python3 \"$(git rev-parse --show-toplevel)\"/scripts/hooks/stop_check.py" }] }
+    ]
+  }
+}
+```
+
+`.agents/hooks.json`:
+
+```json
+{
+  "stop-check": {
+    "Stop": [
+      { "type": "command", "command": "python3 \"$(git rev-parse --show-toplevel)\"/scripts/hooks/stop_check.py --harness antigravity" }
+    ]
+  }
+}
 ```
 
 ## Git hooks

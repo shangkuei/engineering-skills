@@ -20,14 +20,14 @@ Guidance for coding agents working in this repository. For what the pack is and 
 ## Editing skills
 
 - **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `ship`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
-- **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The `.githooks/pre-push` hook runs the same comparison on every push and blocks it when routing regresses or a changed skill has no eval prompts; enable it once with `git config core.hooksPath .githooks`.
-- **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched case-insensitively where git reads them. A new spelling of one of those classes, or a legitimate command it blocks, is a bug to fix there with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
+- **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The pre-push hook checks this (see Enforced rules).
+- **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched as git parses them, ignoring case. A new spelling of one of those classes, or a legitimate command it blocks, is a bug in the guard: stop and tell the maintainer. The fix goes in its own PR (a human-only path), with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
 - **Keep each skill self-contained.** A skill must work when it is installed alone, which is why shared references are copied, not linked. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
 - When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
 
 ## Enforced rules
 
-These rules are checked by hooks, so the hook's message is the authority. Don't route around one; if it blocks legitimate work, fix the hook.
+These rules are checked by hooks, so the hook's message is the authority. Don't route around one. If it blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
@@ -36,7 +36,7 @@ These rules are checked by hooks, so the hook's message is the authority. Don't 
 | Unit tests in `evals/routing` pass | `.githooks/pre-push`, on the files of each pushed ref's tip | Git | Block |
 | Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Git | Block |
 | Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Git | Warn |
-| Git hooks stay on and aren't skipped | `scripts/agent_guard.py` | Agent | Block |
+| Git hooks are enabled (`core.hooksPath=.githooks`) and not skipped | `scripts/agent_guard.py`, on every `git commit` and `git push` | Agent | Block |
 | Force-push only as `--force-with-lease=<branch>:<old-head>` | `scripts/agent_guard.py` | Agent | Block |
 | Merge only with the pinned call (`sha=<head>`, `merge_method=squash`), never `gh pr merge` | `scripts/agent_guard.py` | Agent | Block |
 
@@ -66,7 +66,7 @@ Run `route_eval.py` from a directory that has no project `.claude/`, so only the
 
 ## Git
 
-Use conventional commits (`feat:`, `fix:`, `docs:`, `chore:`, ...). Keep a port, a trigger change, and an unrelated edit in separate commits.
+Use conventional commits, with one of these types: `feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `perf`, `build`, `ci`, `style`, `revert`. Keep a port, a trigger change, and an unrelated edit in separate commits.
 
 ## Pull requests
 

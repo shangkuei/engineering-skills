@@ -59,7 +59,7 @@ Give every claim exactly one class:
 
 Be strict about "hookable". A hook that fires on legitimate work teaches everyone to bypass it, and then it guards nothing. If a rule's check would be wrong more than rarely, make it a warning (Step 5) or leave it as prose.
 
-Show the user the classified list before writing hooks. It is short, and they decide which hooks are worth having.
+Show the user the classified list before writing hooks. It is short, and they decide which hooks are worth having. When no one can answer (a headless or scheduled run), go ahead with the hookable rules and put the list in the report.
 
 ### Step 3: Pick the earliest hook that can see the violation
 
@@ -93,7 +93,7 @@ Agent hooks go in the project's committed settings so every session gets them: `
 - **Block or warn, chosen on purpose.** Block when false positives are near zero and the cost of the violation is real. Warn when the check is a heuristic: a git hook prints and exits 0, but an agent hook's plain output on exit 0 never reaches the model, so warn an agent through the harness's JSON output or `PostToolUse` feedback (see the recipes). Record which in the rules table (Step 7).
 - **Fail closed on blocking rules.** If the check cannot run (no merge base, a missing tool, unreadable input), say so and block; an error must never read as a pass. Agent hooks need care here: any exit code other than 0 or 2 lets the tool call run, so catch every exception and exit 2. For a warning, say it could not run and continue.
 - **Protect the hooks themselves.** Put the hook scripts and their wiring (`.githooks/`, the scripts folder, `.claude/`, `.codex/`, the hook manager's config) on the protected-path list, or an agent blocked by a hook can edit the hook.
-- **Match classes, not spellings.** Git flags take abbreviations (`--no-verify` is also `--no-veri`, and `-n` on a commit), config keys ignore case, and the same bypass has several routes (`-c core.hooksPath=`, `GIT_CONFIG_*`, `--config-env`). Match the class case-insensitively and test each spelling.
+- **Match classes, not spellings.** Git flags take abbreviations (`--no-verify` is also `--no-veri`, and `-n` on a commit), config keys ignore case, and the same bypass has several routes (`-c core.hooksPath=`, `GIT_CONFIG_*`, `--config-env`, and a hook manager's own switch such as `LEFTHOOK=0`, `HUSKY=0`, or `SKIP=`). Match the class case-insensitively and test each spelling.
 - **Stay fast.** `pre-commit` and `PreToolUse` run on every commit or tool call: keep them under a second or two. Slow checks go to `pre-push` or CI.
 - **Answer in each harness's form.** In Claude Code and Codex, exit 2 with the reason on stderr blocks a `PreToolUse` call and, on `Stop`, makes the agent continue with the reason as its next instruction. Antigravity reads a JSON decision on stdout instead (`deny` for a tool call, `continue` at `Stop`). On `PostToolUse` the tool already ran, so a hook can only report. A `Stop` hook must let the agent stop once it has already been sent back (`stop_hook_active`, or `continuationActive` in Antigravity), or it loops.
 - **Say what it is.** A hook is a guard against habit and forgetting, not a security boundary. Anyone can delete it or pass a flag around it. Write that in the script's header, and block whole classes of bypass you know about without chasing deliberate ones.

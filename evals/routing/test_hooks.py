@@ -121,7 +121,8 @@ class PinnedMerge(unittest.TestCase):
     URL = "repos/shangkuei/engineering-skills/pulls/12/merge"
 
     def test_unpinned_merges_are_blocked(self):
-        for cmd in ["gh pr merge 12 --squash", f"gh api -X PUT {self.URL}", f"gh api -X PUT {self.URL} -f sha=",
+        for cmd in ["gh pr merge 12 --squash", "env gh pr merge 3", "GH_REPO=a/b gh pr merge 3",
+                    f"GH_REPO=a/b gh api -X PUT {self.URL}", f"gh api -X PUT {self.URL}", f"gh api -X PUT {self.URL} -f sha=",
                     f"gh api --method=PUT {self.URL}", f"gh api -XPUT {self.URL} -f merge_method=squash",
                     f"gh api -X PUT {self.URL} -f sha={A}", f"gh api -X PUT {self.URL} -f merge_method=squash",
                     f"gh api -X PUT {self.URL} -f sha={A} -f merge_method=merge"]:
