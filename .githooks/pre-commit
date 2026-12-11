@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Git pre-commit hook: copies of a shared reference stay identical (AGENTS.md, Editing skills).
 
-Runs scripts/check-shared-refs.sh on the staged tree when a commit touches references/shared/.
+Runs scripts/check-shared-refs.sh on the staged files (the index), not the working tree, when a
+commit touches references/shared/, so a copy edited but left unstaged can't hide drift.
 """
-import subprocess, sys
+import subprocess, sys, tempfile
 
 def touches_shared(paths):
     return any("/references/shared/" in p for p in paths)
@@ -16,12 +17,13 @@ def main():
         return 1
     if not touches_shared(staged.stdout.splitlines()):
         return 0
-    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
-    res = subprocess.run([f"{root}/scripts/check-shared-refs.sh"], capture_output=True, text=True)
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["git", "checkout-index", "-a", f"--prefix={tmp}/"], check=True)
+        res = subprocess.run(["bash", f"{tmp}/scripts/check-shared-refs.sh"], capture_output=True, text=True)
     if res.returncode != 0:
         print(res.stdout + res.stderr, file=sys.stderr)
-        print("Shared references differ. Update every copy under skills/*/references/shared/ to match, "
-              "then commit again.", file=sys.stderr)
+        print("Shared references differ in what you staged. Update and stage every copy under "
+              "skills/*/references/shared/, then commit again.", file=sys.stderr)
         return 1
     return 0
 

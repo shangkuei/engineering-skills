@@ -84,7 +84,7 @@ Detect the manager before writing anything (Step 1 listed where to look), and ad
 
 Agent hooks go in the project's committed settings so every session gets them: `.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, `.agents/hooks.json` for Antigravity. Wire every harness the repo uses to the same script. Templates for each are in [references/hook-recipes.md](references/hook-recipes.md).
 
-**Install order.** The hooks protect their own files and the instruction files (Step 5), so once they are on, the agent can no longer change those paths. Write and prove the hooks (Steps 5 and 6), shrink the prose (Step 7), and only then switch them on: wire the agent hooks and set `core.hooksPath` last. Hand the commit of the protected files to the user, who commits them with the human escape hatch the hooks allow.
+**Install order.** When the hooks block changes to protected paths (Step 5), they also block the agent from changing their own files and the instruction files once they are on. Write and prove the hooks (Steps 5 and 6), shrink the prose (Step 7), and only then switch them on: wire the agent hooks and set `core.hooksPath` last. Hand the commit of the protected files to the user. A protected-path `pre-commit` needs a way for a human to commit anyway, such as an `ALLOW_PROTECTED=1` variable that the agent guard refuses to let an agent set (see the recipes). Where protected paths only need approval rather than a block, a `pre-push` note is enough and none of this applies.
 
 ### Step 5: Write each hook to this contract
 

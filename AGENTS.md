@@ -29,16 +29,16 @@ Guidance for coding agents working in this repository. For what the pack is and 
 
 These rules are checked by hooks, so the hook's message is the authority. Don't route around one; if it blocks legitimate work, fix the hook.
 
-| Rule | Enforced by | Effect |
-| --- | --- | --- |
-| Conventional commit subjects | `.githooks/commit-msg` | Block |
-| Copies of a shared reference stay identical | `.githooks/pre-commit`, when a commit touches `references/shared/` | Block |
-| Unit tests in `evals/routing` pass | `.githooks/pre-push`, on each pushed commit's own files | Block |
-| Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Block |
-| Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Warn |
-| Git hooks stay on and aren't skipped | `scripts/agent_guard.py` | Block |
-| Force-push only as `--force-with-lease=<branch>:<old-head>` | `scripts/agent_guard.py` | Block |
-| Merge only with the pinned call (`sha=<head>`, `merge_method=squash`), never `gh pr merge` | `scripts/agent_guard.py` | Block |
+| Rule | Enforced by | Layer | Effect |
+| --- | --- | --- | --- |
+| Conventional commit subjects | `.githooks/commit-msg` | Git | Block |
+| Copies of a shared reference stay identical | `.githooks/pre-commit`, on the staged files when a commit touches `references/shared/` | Git | Block |
+| Unit tests in `evals/routing` pass | `.githooks/pre-push`, on the files of each pushed ref's tip | Git | Block |
+| Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Git | Block |
+| Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Git | Warn |
+| Git hooks stay on and aren't skipped | `scripts/agent_guard.py` | Agent | Block |
+| Force-push only as `--force-with-lease=<branch>:<old-head>` | `scripts/agent_guard.py` | Agent | Block |
+| Merge only with the pinned call (`sha=<head>`, `merge_method=squash`), never `gh pr merge` | `scripts/agent_guard.py` | Agent | Block |
 
 ## Porting from upstream
 

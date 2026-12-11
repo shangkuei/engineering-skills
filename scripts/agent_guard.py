@@ -16,7 +16,9 @@ import json, os, re, shlex, subprocess, sys
 
 HOOKS_PATH = ".githooks"
 NO_VERIFY = ("--no-veri", "--no-verif", "--no-verify")    # shortest unambiguous abbreviation up
-BYPASS_ENV = ("git_config",)                              # VAR= names, lowercased
+# Environment variables that hand git extra config, such as core.hooksPath. GIT_CONFIG_NOSYSTEM only drops some.
+BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+|_VALUE_\d+)?$")
+PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
 COMMIT_SHORT_WITH_VALUE = set("mFCcSu")                   # -m msg, -F file, -uno, ...
 LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--reedit-message", "--author",
                    "--date", "--fixup", "--squash", "--trailer", "--cleanup", "--untracked-files",
@@ -25,7 +27,8 @@ LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--re
 def segments(command):
     """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
     for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
-        command = re.sub(rf"\n.*?\n\s*{tag}\s*(?=\n|$)", "\n", command, count=1, flags=re.S)
+        command = re.sub(rf"(<<-?\s*['\"]?{tag}['\"]?[^\n]*)\n.*?\n\s*{tag}\s*(?=\n|$)", r"\1\n", command,
+                         count=1, flags=re.S)
     lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     try:
@@ -44,15 +47,23 @@ def env_bypass(seg):
         m = re.match(r"([A-Za-z_]\w*)=", w)
         if not m:
             return False
-        if any(b in m.group(1).lower() for b in BYPASS_ENV):
+        if BYPASS_ENV.match(m.group(1).upper()):
             return True
     return False
 
+def program(seg):
+    """Index of the command word, past leading assignments and wrappers such as env or sudo, or None."""
+    for k, w in enumerate(seg):
+        if w not in PREFIXES and not re.match(r"[A-Za-z_]\w*=", w):
+            return k
+    return None
+
 def git_call(seg):
     """(subcommand, global options and -c values, subcommand options, positional args) for git commit or push."""
-    if "git" not in seg:
+    k = program(seg)
+    if k is None or seg[k] != "git":   # `echo git push -f` is not a push
         return None
-    rest, globals_, i = seg[seg.index("git") + 1:], [], 0
+    rest, globals_, i = seg[k + 1:], [], 0
     while i < len(rest) and rest[i].startswith("-"):   # global options before the subcommand
         globals_.append(rest[i].lower())
         if rest[i] in ("-c", "-C", "--config-env"):
@@ -120,7 +131,11 @@ def pinned_merge(command):
         if seg[:3] == ["gh", "pr", "merge"]:
             return ("Merge with the pinned API call instead: `gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge "
                     "-f sha=<head-sha> -f merge_method=squash` (AGENTS.md, Merging).")
-        if seg[:2] == ["gh", "api"] and any(re.search(r"pulls/\d+/merge$", w) for w in seg):
+        method = next((seg[k + 1] for k, w in enumerate(seg[:-1]) if w in ("-X", "--method")), "")
+        method = method or next((w.split("=", 1)[1] if "=" in w else w[2:] for w in seg
+                                 if w.startswith(("--method=", "-X")) and w != "-X"), "")
+        if (seg[:2] == ["gh", "api"] and method.upper() == "PUT"
+                and any(re.search(r"pulls/\d+/merge$", w) for w in seg)):
             fields = [seg[k + 1] for k, w in enumerate(seg[:-1]) if w in ("-f", "-F", "--field", "--raw-field")]
             fields += [w.split("=", 1)[1] for w in seg if w.startswith(("--field=", "--raw-field="))]
             if not any(f.startswith("sha=") and len(f) > 4 for f in fields) or "merge_method=squash" not in fields:

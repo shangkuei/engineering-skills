@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Git pre-push hook, for every commit this push sends:
+"""Git pre-push hook, for the tip commit of every ref this push sends:
 
 - run the unit tests in evals/routing on that commit's files, and block when they fail
 - warn when the push changes a human-only path, which needs the maintainer's approval (AGENTS.md, Merging)

@@ -47,7 +47,9 @@ PROTECTED_FILES = ("AGENTS.md", "CLAUDE.md")
 HOOKS_PATH = ".githooks"
 # Bypass classes, matched only where git reads them, so a message or branch name that mentions one passes.
 NO_VERIFY = ("--no-veri", "--no-verif", "--no-verify")        # shortest unambiguous abbreviation up
-BYPASS_ENV = ("git_config", "allow_protected")                # VAR= names, lowercased
+# Environment variables that hand git extra config, plus the human-only escape hatch below.
+BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+|_VALUE_\d+)?$|ALLOW_PROTECTED$")
+PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
 COMMIT_SHORT_WITH_VALUE = set("mFCcSu")                       # -m msg, -F file, -uno, ...
 LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--reedit-message", "--author",
                    "--date", "--fixup", "--squash", "--trailer", "--cleanup", "--untracked-files",
@@ -61,7 +63,8 @@ def repo_root(cwd):
 def segments(command):
     """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
     for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
-        command = re.sub(rf"\n.*?\n\s*{tag}\s*(?=\n|$)", "\n", command, count=1, flags=re.S)
+        command = re.sub(rf"(<<-?\s*['\"]?{tag}['\"]?[^\n]*)\n.*?\n\s*{tag}\s*(?=\n|$)", r"\1\n", command,
+                         count=1, flags=re.S)
     lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     try:
@@ -80,15 +83,23 @@ def env_bypass(seg):
         m = re.match(r"([A-Za-z_]\w*)=", w)
         if not m:
             return False
-        if any(b in m.group(1).lower() for b in BYPASS_ENV):
+        if BYPASS_ENV.match(m.group(1).upper()):
             return True
     return False
 
+def program(seg):
+    """Index of the command word, past leading assignments and wrappers such as env or sudo, or None."""
+    for k, w in enumerate(seg):
+        if w not in PREFIXES and not re.match(r"[A-Za-z_]\w*=", w):
+            return k
+    return None
+
 def git_call(seg):
     """(subcommand, -c values and global options, subcommand options) for git commit or push, else None."""
-    if "git" not in seg:
+    k = program(seg)
+    if k is None or seg[k] != "git":   # `echo git push -f` is not a push
         return None
-    rest, globals_, i = seg[seg.index("git") + 1:], [], 0
+    rest, globals_, i = seg[k + 1:], [], 0
     while i < len(rest) and rest[i].startswith("-"):   # global options before the subcommand
         globals_.append(rest[i].lower())
         if rest[i] in ("-c", "-C", "--config-env"):
@@ -122,7 +133,7 @@ def no_hook_bypass(command):
     for sub, globals_, opts in git_calls(command):
         # `git commit -n` is --no-verify; `git push -n` is a dry run.
         if (any(o in NO_VERIFY for o in opts) or sub == "commit" and "-n" in opts
-                or "--config-env" in globals_ or any("hookspath" in g for g in globals_)):
+                or any(g.startswith("--config-env") or "hookspath" in g for g in globals_)):
             return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, or --config-env). "
                     "Fix what the hook reports instead.")
 

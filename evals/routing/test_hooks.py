@@ -52,6 +52,32 @@ class PreCommit(unittest.TestCase):
         self.assertTrue(pre_commit.touches_shared(["skills/a/references/shared/x.md"]))
         self.assertFalse(pre_commit.touches_shared(["skills/a/references/x.md", "README.md"]))
 
+    def test_checks_the_staged_files_not_the_working_tree(self):
+        # Both copies edited alike, but only one staged: the commit would carry drifted copies.
+        with tempfile.TemporaryDirectory() as repo:
+            git = lambda *a: subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t",
+                                             "-c", "commit.gpgsign=false", *a], cwd=repo, check=True, capture_output=True)
+            git("init", "-q")
+            os.makedirs(os.path.join(repo, "scripts"))
+            with open(os.path.join(ROOT, "scripts", "check-shared-refs.sh")) as src, \
+                 open(os.path.join(repo, "scripts", "check-shared-refs.sh"), "w") as dst:
+                dst.write(src.read())
+            def write_copies(text):
+                for skill in ("a", "b"):
+                    folder = os.path.join(repo, "skills", skill, "references", "shared")
+                    os.makedirs(folder, exist_ok=True)
+                    with open(os.path.join(folder, "x.md"), "w") as f:
+                        f.write(text)
+            write_copies("v1\n")
+            git("add", "-A")
+            git("commit", "-q", "-m", "init")
+            write_copies("v2\n")
+            git("add", "skills/a/references/shared/x.md")
+            hook = os.path.join(ROOT, ".githooks", "pre-commit")
+            self.assertEqual(subprocess.run([sys.executable, hook], cwd=repo, capture_output=True).returncode, 1)
+            git("add", "skills/b/references/shared/x.md")
+            self.assertEqual(subprocess.run([sys.executable, hook], cwd=repo, capture_output=True).returncode, 0)
+
 class HookBypass(unittest.TestCase):
     def test_bypasses_are_blocked(self):
         # Without these, an agent could publish a change the git hooks never saw. Git option names and
@@ -62,7 +88,9 @@ class HookBypass(unittest.TestCase):
                     "GIT_CONFIG_PARAMETERS=\"'core.hookspath'='/x'\" git push",
                     "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push",
                     "export GIT_CONFIG_GLOBAL=/x; git commit -m x",
-                    "cat <<EOF > x\nhi\nEOF\ngit commit --no-verify -m x", "git add .\ngit commit -n -m x"]:
+                    "cat <<EOF > x\nhi\nEOF\ngit commit --no-verify -m x", "git add .\ngit commit -n -m x",
+                    "git add x\ngit push --no-verify\ncat <<EOF > f\nb\nEOF",
+                    "env GIT_CONFIG_GLOBAL=/x git push", "sudo git push --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -73,13 +101,15 @@ class HookBypass(unittest.TestCase):
                     "git commit -uno -m x", "git commit --no-verbose -m x", "git commit --amend --no-edit",
                     "git push -n origin x", "git push origin fix/git_config-parse", "git push -u origin docs/hookspath",
                     "git commit scripts/git_config.py -m x", "git commit -F - <<'EOF'\nmentions --no-verify\nEOF",
-                    'git commit -m "line1\n--no-verify in body"', 'echo "unterminated']:
+                    'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
+                    "GIT_CONFIG_NOSYSTEM=1 git status"]:
             self.assertIsNone(blocked(cmd), cmd)
 
 class ForcePush(unittest.TestCase):
     def test_force_needs_an_explicit_lease(self):
         for cmd in ["git push -f", "git push --force origin x", "git push -fu origin x", "git push origin +x",
-                    "git push --force-with-lease", "git push --force-with-lease=x"]:
+                    "git push --force-with-lease", "git push --force-with-lease=x",
+                    "git add x\ngit push --force origin x\ngh pr create --body \"$(cat <<'EOF'\nbody\nEOF\n)\""]:
             self.assertIn("--force-with-lease=<branch>:<old-head>", blocked(cmd) or "", cmd)
 
     def test_lease_with_old_head_passes(self):
@@ -92,6 +122,7 @@ class PinnedMerge(unittest.TestCase):
 
     def test_unpinned_merges_are_blocked(self):
         for cmd in ["gh pr merge 12 --squash", f"gh api -X PUT {self.URL}", f"gh api -X PUT {self.URL} -f sha=",
+                    f"gh api --method=PUT {self.URL}", f"gh api -XPUT {self.URL} -f merge_method=squash",
                     f"gh api -X PUT {self.URL} -f sha={A}", f"gh api -X PUT {self.URL} -f merge_method=squash",
                     f"gh api -X PUT {self.URL} -f sha={A} -f merge_method=merge"]:
             self.assertIn("AGENTS.md, Merging", blocked(cmd) or "", cmd)
@@ -99,7 +130,8 @@ class PinnedMerge(unittest.TestCase):
     def test_pinned_squash_merge_passes(self):
         for cmd in [f"gh api -X PUT {self.URL} -f sha={A} -f merge_method=squash",
                     f"gh api -X PUT {self.URL} --field=sha={A} --raw-field=merge_method=squash",
-                    f"gh api {self.URL.replace('/merge', '')}", "gh api repos/o/r/pulls/12/merges"]:
+                    f"gh api {self.URL.replace('/merge', '')}", "gh api repos/o/r/pulls/12/merges",
+                    f"gh api {self.URL}", f"gh api -X GET {self.URL}"]:
             self.assertIsNone(blocked(cmd), cmd)
 
 class Harnesses(unittest.TestCase):
