@@ -27,10 +27,11 @@ LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--re
 
 def segments(command):
     """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
-    command = command.replace("\\\n", "")   # a backslash-newline continues the same command
     for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
         command = re.sub(rf"(<<-?\s*['\"]?{tag}['\"]?[^\n]*)\n.*?\n\s*{tag}\s*(?=\n|$)", r"\1\n", command,
                          count=1, flags=re.S)
+    # A backslash-newline continues the command, unless the backslash is itself escaped (\\ then newline).
+    command = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", command)
     lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
     try:

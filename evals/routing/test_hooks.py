@@ -37,7 +37,7 @@ class PrePush(unittest.TestCase):
         self.assertEqual(pre_push.human_only(changed),
                          ["AGENTS.md", ".githooks/pre-push", "docs/licenses/a.txt", ".agents/hooks.json"])
 
-    def test_tests_run_without_the_pushed_repos_git_variables(self):
+    def test_repo_git_variables_are_dropped_for_the_tests(self):
         # From a linked worktree git hands the hook GIT_DIR; the tests' own repos must not inherit it.
         saved = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE")}
         os.environ.update(GIT_DIR="/x/.git", GIT_INDEX_FILE="/x/index", GIT_WORK_TREE="/x")
@@ -111,7 +111,8 @@ class HookBypass(unittest.TestCase):
                     "git add x\ngit push --no-verify\ncat <<EOF > f\nb\nEOF",
                     "env GIT_CONFIG_GLOBAL=/x git push", "sudo git push --no-verify",
                     "git push \\\n--no-verify origin x", "git commit -u --no-verify -m x",
-                    "git commit -S --no-verify -m x", "git commit --untracked-files --no-verify -m x"]:
+                    "git commit -S --no-verify -m x", "git commit --untracked-files --no-verify -m x",
+                    "echo a\\\\\ngit push --no-verify", "cat <<'EOF'\nx\\\nEOF\ngit push --no-verify\nEOF"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):

@@ -25,7 +25,7 @@ def without_repo_env(root):
     (in a linked worktree, for one); the tests build their own repos, and with those set, their git calls
     would act on the repo being pushed instead."""
     local = subprocess.run(["git", "rev-parse", "--local-env-vars"], cwd=root, capture_output=True,
-                           text=True).stdout.split()
+                           text=True, check=True).stdout.split()
     return {k: v for k, v in os.environ.items() if k not in local}
 
 def unit_tests(root, commit):
