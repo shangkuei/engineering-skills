@@ -80,12 +80,12 @@ update auth.ts
 
 **Format:**
 ```
-<type>(<scope>): <short description>
+<type>(<scope>)!: <short description>
 
 <optional body explaining why, not what>
 ```
 
-The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reject expired refresh tokens` are both valid.
+The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reject expired refresh tokens` are both valid. `!` (or a `BREAKING CHANGE:` footer) marks a breaking change: `feat(api)!: drop the v1 endpoints`.
 
 **Types:**
 - `feat` — New feature
@@ -96,14 +96,14 @@ The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reje
 - `chore` — Tooling, dependencies, config
 - `perf`, `build`, `ci`, `style`, `revert` — Performance, build system, CI config, code style or formatting only, and reverting an earlier commit
 
-**The repo's rule wins, and a rule needs writing down.** Use the format the repo's `AGENTS.md` (or `CONTRIBUTING.md`, or a `commit-msg` hook) sets. If it sets none, check recent history (`git log --format=%s -30`): follow a format it uses consistently, and use this one, for every commit, only when it shows none. Either way, tell the user the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
+**The repo's rule wins, and a rule needs writing down.** Use the format the repo's rules set: `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, a `commit-msg` hook, commitlint config, or a PR-title CI check. If none sets one, check recent history (`git log --format=%s -30`): follow a format most of those subjects use, and use conventional commits (above) only when it shows none. Either way, tell the user once that the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
 
 **Squash merges: the PR is the commit.** When the repo squash-merges, the PR title becomes the commit subject on the main branch, so:
 
 - Write the PR title in the commit format, as you would a commit subject.
-- When you merge, set the squash commit's title and body yourself. The title is the PR title followed by ` (#<n>)`, as GitHub's own default has it. The body is one paragraph saying what changed and why, usually the first paragraph of the PR's Summary. With the GitHub API: `-f commit_title='...' -F commit_message=@<file>` on the merge call; with `gh pr merge --squash`: `--subject '...'` and `--body-file <file>`. Pass the body from a file: Markdown backticks inside a double-quoted shell argument run as commands.
+- When you merge directly, set the squash commit's title and body yourself, on the repo's head-pinned merge call. The title is the PR title followed by ` (#<n>)`, as GitHub's own default has it. The body is one paragraph saying what changed and why, usually the first paragraph of the PR's Summary. With the GitHub API: `-f commit_title="$title (#<n>)" -F commit_message=@<file>`, with `title` read from the PR (`gh api repos/{owner}/{repo}/pulls/<n> --jq .title`); with `gh pr merge --squash --match-head-commit <sha>`: `--subject` and `--body-file <file>`. Pass the body from a file: Markdown backticks typed inside a double-quoted shell argument run as commands. A merge queue takes no title or body; its commits use the repository's squash defaults.
 - Don't leave them to the host's defaults. GitHub's give a one-commit PR that commit's subject instead of the PR title, and a body that lists every commit on the branch, so the history depends on how many commits the branch had.
-- Follow the repo's rules on trailers (`Co-Authored-By`, session links, issue keys) in that body too, including a rule that forbids them.
+- Follow the repo's rules on trailers (`Co-Authored-By`, `Signed-off-by`, session links, issue keys) in that body too, including a rule that forbids them. A custom body drops the trailers GitHub's default would carry over from the branch commits, so add back any the repo requires.
 
 ### 4. Keep Concerns Separate
 
@@ -345,7 +345,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 
 - Large uncommitted changes accumulating
 - Commit messages like "fix", "update", "misc"
-- Commit subjects or PR titles in a different format from the rest of the history, or a squash merge that keeps the host's default title and body
+- Commit subjects or PR titles in a different format from the rest of the history, or a direct squash merge that keeps the host's default title and body
 - Formatting changes mixed with behavior changes
 - No `.gitignore` in the project
 - Committing `node_modules/`, `.env`, or build artifacts
@@ -369,7 +369,7 @@ For every commit:
 For every squash merge:
 
 - [ ] The PR title follows the commit format
-- [ ] The merge sets the commit title (the PR title followed by ` (#<n>)`) and a one-paragraph body, with the repo's trailer rule applied
+- [ ] A direct merge sets the commit title (the PR title followed by ` (#<n>)`) and a one-paragraph body, with the repo's trailer rule applied
 
 For every release (anything with consumers):
 

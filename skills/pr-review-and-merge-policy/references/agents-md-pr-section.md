@@ -10,7 +10,7 @@ These rules apply to every PR, whoever or whatever opens it.
 ### Raising
 
 - Branch from `[default branch]`. Name it `[type]/[short-topic]`.
-- Commit subjects and the PR title use `[type(scope): description]`, with one of these types: `[feat, fix, docs, chore, refactor, test, perf, build, ci, style, revert]`. The scope is optional. The PR title becomes the squash commit's subject on `[default branch]`, so it follows the format too.
+- Commit subjects and the PR title use `[type(scope)!: description]`, with one of these types: `[feat, fix, docs, chore, refactor, test, perf, build, ci, style, revert]`. The scope is optional; `!` (or a `BREAKING CHANGE:` footer) marks a breaking change. [Squash] The PR title becomes the squash commit's subject on `[default branch]`, so it follows the format too.
 - One concern per PR. Size counts changed code lines only; tests, docs, generated files, and lockfiles don't count.
   - Up to [1,000] code lines by default. Medium, [500-1,000], is the usual size for a feature; smaller is fine.
   - Large, [1,000-1,500] code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
@@ -55,7 +55,7 @@ A PR merges only when all of these are true on its head commit:
 - [ ] [Review loop] [PR reviewer] came back clean on this head SHA, or on an earlier head linked to it only by clean rebases. [Otherwise] Required approvals were given on this commit. Either way, no review requests changes.
 - [ ] Every review thread is resolved.
 - [ ] The branch contains the `[default branch]` tip (`git merge-base --is-ancestor origin/[default branch] origin/<branch>` after a fetch, with `origin/<branch>` at the PR's head SHA), or a merge queue tests the result.
-- [ ] Not a draft, and the title follows the commit format and has no WIP or DO NOT MERGE marker.
+- [ ] Not a draft, and the title follows the commit format ([the PR-title check is green]) and has no WIP or DO NOT MERGE marker.
 - [ ] A change to `AGENTS.md` or `CLAUDE.md` had its instruction-file review run after the last change to either file, a clean rebase not counting as a change, and it came back clean or every finding was classified in the local rounds.
 
 Who merges: [the authoring agent once the above holds; a human approves owned paths first | the authoring agent once the above holds and a human approved | a human only | the authoring agent for low-risk PRs, a human for everything else].
@@ -79,7 +79,15 @@ Fix red checks forward: a new commit on the same branch, with the PR back in dra
 
 Merge method: [squash, the default; another method only if the human asked for it]. Delete the branch after merge.
 
-[Squash, no merge queue] The merge sets the squash commit's title and body; don't leave them to the host's defaults. The title is the PR title followed by ` (#<n>)`. The body is one paragraph that says what changed and why, usually the first paragraph of the PR's Summary, not the list of branch commits. [Trailers: the repo's rule, e.g. "No session links or other trailers in the body."] On GitHub, write the paragraph to a file and pass it with `-F commit_message=@<file>`, since Markdown backticks inside a double-quoted shell argument run as commands: `gh api -X PUT repos/[owner]/[repo]/pulls/<n>/merge -f sha=<head-sha> -f merge_method=squash -f commit_title='<PR title> (#<n>)' -F commit_message=@<file>`.
+[Squash, no merge queue] The merge sets the squash commit's title and body; don't leave them to the host's defaults. The title is the PR title followed by ` (#<n>)`. The body is one paragraph that says what changed and why, usually the first paragraph of the PR's Summary, not the list of branch commits. [Trailers: the repo's rule, e.g. "No session links or other trailers in the body." or "Add the `Signed-off-by` and co-author lines from the branch commits; a custom body drops them."] On GitHub, read the title from the PR and pass the paragraph from a file, since Markdown backticks inside a double-quoted shell argument run as commands:
+
+~~~bash
+title=$(gh api repos/[owner]/[repo]/pulls/<n> --jq .title)
+gh api -X PUT repos/[owner]/[repo]/pulls/<n>/merge -f sha=<head-sha> -f merge_method=squash \
+  -f commit_title="$title (#<n>)" -F commit_message=@<file>
+~~~
+
+[Squash, merge queue] Queued squash commits take the repository defaults: the PR title and an empty body. The PR title is the whole record, so it carries the change.
 ```
 
 For an existing `CLAUDE.md`, add only:
