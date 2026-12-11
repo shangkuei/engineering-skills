@@ -191,6 +191,19 @@ The walkthrough flagged wording issues that were fixed before recording: an "inc
 
 A local Codex review of the port (`codex review --commit`) led to five follow-up fixes: run untrusted code only in a disposable sandbox when proving a safety fact; let `/constraints correct` skip the setup interview and work with an existing `CONSTRAINTS.md`; treat a result past the Amdahl bound as a reason to profile, since a change can shrink work elsewhere; balance A/B run order; and link the pinned upstream license from the prose checklist so it survives a standalone install. Its sixth finding asked for a live routing eval of the new `constraint-driven-development` trigger. The first version routed 1 of 6 repeated-correction prompts; naming the behavior in the description's first sentence raised that to 6 of 6 with controls unchanged. Results are in [evals/routing/README.md](../evals/routing/README.md).
 
+## enforce-rules-with-hooks (2026-12-11)
+
+New skill [enforce-rules-with-hooks](../skills/enforce-rules-with-hooks/SKILL.md), which moves the workflow rules agents are told to follow into git hooks and agent hooks. The hook-point table, the hook contract, and the recipes are this pack's own, modelled on its [pre-push routing hook](../.githooks/pre-push) and [agent guard](../scripts/routing_eval_hook.py). One idea came from pstack, pinned to the same commit as the earlier port, [16c0dd4](https://github.com/backnotprop/pstack/tree/16c0dd4f8ba0b3a56e73216298948df6950f2d55), under the [MIT license](licenses/pstack.txt).
+
+| Source | Destination | Behavior adopted |
+| --- | --- | --- |
+| [no-prose](https://github.com/backnotprop/pstack/blob/16c0dd4f8ba0b3a56e73216298948df6950f2d55/skills/no-prose/SKILL.md) Steps 1 and 2 | [enforce-rules-with-hooks](../skills/enforce-rules-with-hooks/SKILL.md) Steps 1, 2, and 7 | Inventory every agent-facing rules file, split it into single claims, and classify each as already enforced, enforceable, or judgment. Delete prose a check already enforces, replace enforceable prose with the check, and never leave the full rule beside the check that replaced it. Its blinded ablation eval (Step 3) was not adopted. |
+
+Assessed and not adopted:
+
+- [hookify](https://github.com/anthropics/claude-plugins-official/tree/2129cb698e2d84db817eeb381d24d0c770a4d7fd/plugins/hookify) (Apache-2.0). Regex rule files that warn on or block Claude Code tool calls and stops, created from a description or by mining a conversation for corrections. It is Claude Code only, needs its own Python rule engine at run time, and has no git hooks. The warn-or-block choice and the `Stop` completion check are common hook practice and are written here independently; no text or code was taken.
+- [claudecode-rule2hook](https://github.com/zxdxjtu/claudecode-rule2hook/tree/a4f07a631d788d2eed29c2c6ecaf305bc96acd7c) (MIT). Maps `CLAUDE.md` lines to Claude Code hooks by keyword ("before" means `PreToolUse`) and writes them to the user's global settings. Too shallow to port: no classification of what is hookable, no proof that a hook fires, and no git hooks.
+
 ## nolte/claude-shared and obra/superpowers
 
 New skill [pr-review-and-merge-policy](../skills/pr-review-and-merge-policy/SKILL.md), which sets up a repository's rules for how agents raise, review, and merge PRs. Its default review loop (local review rounds with classified findings, escalation to a human after a few rounds, local CI once before push, a different reviewer on the PR, then an agent merge) is the maintainer's own workflow, not an upstream port. The sources below supplied the gates, template, and handoff details. Behavior is adopted in this pack's own wording; no upstream text is copied.

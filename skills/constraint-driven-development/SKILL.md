@@ -249,6 +249,8 @@ Use this step only when the user has corrected the same agent mistake twice. It 
 4. **Test** the behavior the mistake broke.
 5. **Docs or agent rules, last,** and only for judgment calls no check can make. Give an example of the failure.
 
+When the mistake is about the workflow rather than the code (commit messages, protected paths, skipped hooks, what an agent runs or when it says it's done), there is no code to put the check in. Use `enforce-rules-with-hooks`, which puts it in a git hook or an agent hook.
+
 Prove each new check fails on a real past instance of the mistake (check out the old commit or reapply the bad diff) and passes on the fix. Run the same command locally and in CI. Record the rule and what enforces it in `CONSTRAINTS.md` or the agent instruction file; drop a written rule once a check makes its mistake impossible. Report each class with its evidence, the level you picked, and why a higher level didn't work.
 
 ## Sane Defaults

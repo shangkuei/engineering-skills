@@ -1,0 +1,10 @@
+[
+ {"expect":"enforce-rules-with-hooks","query":"Half the rules in our AGENTS.md get ignored by agents. Go through it and turn whatever can be checked mechanically into git hooks or Claude Code hooks."},
+ {"expect":"enforce-rules-with-hooks","query":"Agents keep committing with messages like 'update files' even though AGENTS.md says to use conventional commits. Make that impossible."},
+ {"expect":"enforce-rules-with-hooks","query":"I've saved a bunch of rules in Claude's memory for this repo, like never push straight to main and never use --no-verify. Codex and my teammates don't see them. Can we enforce them with hooks instead?"},
+ {"expect":"enforce-rules-with-hooks","query":"Add a Stop hook for Claude Code and Codex so the agent can't say it's done until make check passes."},
+ {"expect":"not:enforce-rules-with-hooks","query":"I keep having to tell Claude not to use `any` in our TypeScript. It's already in CLAUDE.md. Fix this properly."},
+ {"expect":"not:enforce-rules-with-hooks","query":"Write down how agents in this repo should raise PRs, get them reviewed, and when they can merge."},
+ {"expect":"not:enforce-rules-with-hooks","query":"Add our naming conventions and test commands to CLAUDE.md so new agent sessions pick them up."},
+ {"expect":"not:enforce-rules-with-hooks","query":"Set up a GitHub Actions workflow that runs lint and tests on every pull request."}
+]
