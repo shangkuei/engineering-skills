@@ -25,6 +25,32 @@ LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--re
                    "--date", "--fixup", "--squash", "--trailer", "--cleanup",
                    "--pathspec-from-file", "--repo", "--push-option", "--receive-pack", "--exec")
 
+def strip_comments(command):
+    """Drop shell comments: a # that starts a word outside quotes, up to the end of its line."""
+    out, quote, i = [], None, 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            if c == quote:
+                quote = None
+            elif c == "\\" and quote == '"':
+                out.append(command[i:i + 2])
+                i += 2
+                continue
+        elif c == "\\":
+            out.append(command[i:i + 2])
+            i += 2
+            continue
+        elif c in "'\"":
+            quote = c
+        elif c == "#" and (not out or out[-1][-1] in " \t\n;&|()"):
+            while i < len(command) and command[i] != "\n":
+                i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
 def segments(command):
     """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
     for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
@@ -32,8 +58,9 @@ def segments(command):
                          count=1, flags=re.S)
     # A backslash-newline continues the command, unless the backslash is itself escaped (\\ then newline).
     command = re.sub(r"(?<!\\)((?:\\\\)*)\\\n", r"\1", command)
-    lexer = shlex.shlex(command.replace("\n", ";"), posix=True, punctuation_chars=";&|()")
+    lexer = shlex.shlex(strip_comments(command).replace("\n", ";"), posix=True, punctuation_chars=";&|()")
     lexer.whitespace_split = True
+    lexer.commenters = ""   # comments are gone already; a # inside a word, as in a#b, is plain text
     try:
         words = list(lexer)
     except ValueError:   # unbalanced quotes, e.g. an apostrophe in a heredoc: fall back to plain words

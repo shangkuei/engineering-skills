@@ -112,7 +112,9 @@ class HookBypass(unittest.TestCase):
                     "env GIT_CONFIG_GLOBAL=/x git push", "sudo git push --no-verify",
                     "git push \\\n--no-verify origin x", "git commit -u --no-verify -m x",
                     "git commit -S --no-verify -m x", "git commit --untracked-files --no-verify -m x",
-                    "echo a\\\\\ngit push --no-verify", "cat <<'EOF'\nx\\\nEOF\ngit push --no-verify\nEOF"]:
+                    "echo a\\\\\ngit push --no-verify", "cat <<'EOF'\nx\\\nEOF\ngit push --no-verify\nEOF",
+                    "git add x # stage\ngit push --no-verify", "git status\n# then push\ngit push --no-verify",
+                    "git push origin a#b --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -124,8 +126,9 @@ class HookBypass(unittest.TestCase):
                     "git push -n origin x", "git push origin fix/git_config-parse", "git push -u origin docs/hookspath",
                     "git commit scripts/git_config.py -m x", "git commit -F - <<'EOF'\nmentions --no-verify\nEOF",
                     'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
-                    "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t tmpl -m x",
-                    "git commit \\\n-m x"]:
+                    "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t -n -m x",
+                    "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b",
+                    "git commit -m 'it'\''s # not --no-verify'"]:
             self.assertIsNone(blocked(cmd), cmd)
 
 class ForcePush(unittest.TestCase):
