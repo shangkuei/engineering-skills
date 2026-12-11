@@ -201,15 +201,23 @@ def git_calls(command, subs=tuple(LONG)):
 
 def config_writes(args):
     """True when `git config` words change core.hooksPath (other than to .githooks) or add an include."""
-    words = [w for w in args if not w.startswith("-")]
+    words, skip = [], False
+    for w in args:   # drop options and the values of those that take the next word
+        if skip:
+            skip = False
+        elif w.startswith("-"):
+            skip = w in ("-f", "--file", "--blob", "--type", "--default", "--comment")
+        else:
+            words.append(w)
+    unsetting = "unset" in words[:1] or any(w.startswith("--unset") for w in args)
     if words[:1] in (["set"], ["unset"]):   # git 2.46+ subcommand form
         words = words[1:]
     key = words[0].lower() if words else ""
-    unsetting = any(w.startswith(("--unset", "--remove-section", "--rename-section", "--edit")) or w == "-e"
-                    for w in args) or args[:1] == ["unset"]
+    if any(w.startswith(("--remove-section", "--rename-section")) for w in args):
+        return key == "core"
     if key.startswith(("include.", "includeif.")):
         return len(words) > 1 or unsetting
-    if "hookspath" in key or unsetting and "core" in key:
+    if key == "core.hookspath":
         return unsetting or len(words) > 1 and words[1] != HOOKS_PATH
     return False
 
