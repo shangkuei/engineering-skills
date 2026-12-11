@@ -10,7 +10,7 @@ These rules apply to every PR, whoever or whatever opens it.
 ### Raising
 
 - Branch from `[default branch]`. Name it `[type]/[short-topic]`.
-- Commit subjects and the PR title use `[type(scope)!: description]`, with one of these types: `[feat, fix, docs, chore, refactor, test, perf, build, ci, style, revert]`. The scope is optional; `!` (or a `BREAKING CHANGE:` footer) marks a breaking change. [Squash] The PR title becomes the squash commit's subject on `[default branch]`, so it follows the format too.
+- Commit subjects and the PR title use `[type(scope)!: description]`, with one of these types: `[feat, fix, docs, chore, refactor, test, perf, build, ci, style, revert]`. The scope is optional; `!` (or a `BREAKING CHANGE:` footer) marks a breaking change. [Squash] The PR title becomes the squash commit's subject on `[default branch]`, so it follows the format too, and a breaking PR's title carries `!`: the squash body replaces the branch commits, so their footers don't reach `[default branch]`.
 - One concern per PR. Size counts changed code lines only; tests, docs, generated files, and lockfiles don't count.
   - Up to [1,000] code lines by default. Medium, [500-1,000], is the usual size for a feature; smaller is fine.
   - Large, [1,000-1,500] code lines: only with the maintainer's explicit approval for this PR, asked before it opens. Say in the body that it was approved.
