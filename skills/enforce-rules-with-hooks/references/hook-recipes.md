@@ -46,15 +46,30 @@ PROTECTED_DIRS = ("scripts/", ".githooks/", ".github/", ".claude/", ".codex/")
 PROTECTED_FILES = ("AGENTS.md", "CLAUDE.md")
 HOOKS_PATH = ".githooks"
 # Bypass classes, matched only where git reads them, so a message or branch name that mentions one passes.
-NO_VERIFY = ("--no-veri", "--no-verif", "--no-verify")        # shortest unambiguous abbreviation up
 # Environment variables that hand git extra config, plus the human-only escape hatch below.
 BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+|_VALUE_\d+)?$|ALLOW_PROTECTED$")
 PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
-COMMIT_SHORT_WITH_VALUE = set("mFCct")                       # -m msg, -F file, -t file: value may be the next word
-COMMIT_SHORT_OPTIONAL = set("uS")                         # -uno, -S<key>: value only when attached
-LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--reedit-message", "--author",
-                   "--date", "--fixup", "--squash", "--trailer", "--cleanup",
-                   "--pathspec-from-file", "--repo", "--push-option", "--receive-pack", "--exec")
+# Global options whose value may be the next word (git matches these exactly, with no abbreviations).
+GLOBAL_WITH_VALUE = ("-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
+                     "--attr-source")
+# Long options of `git commit -h` and `git push -h`: 1 takes a value that may be the next word, 0 takes none,
+# and "?" takes one only after `=`. Git accepts any unambiguous prefix, and --no-<name> for each of them.
+LONG = {
+    "commit": {"quiet": 0, "verbose": 0, "file": 1, "author": 1, "date": 1, "message": 1, "reedit-message": 1,
+               "reuse-message": 1, "fixup": 1, "squash": 1, "reset-author": 0, "trailer": 1, "signoff": 0,
+               "template": 1, "edit": 0, "cleanup": 1, "status": 0, "gpg-sign": "?", "all": 0, "include": 0,
+               "interactive": 0, "patch": 0, "only": 0, "verify": 0, "dry-run": 0, "short": 0, "branch": 0,
+               "ahead-behind": 0, "porcelain": 0, "long": 0, "null": 0, "amend": 0, "post-rewrite": 0,
+               "untracked-files": "?", "pathspec-from-file": 1, "pathspec-file-nul": 0, "allow-empty": 0,
+               "allow-empty-message": 0},
+    "push": {"verbose": 0, "quiet": 0, "repo": 1, "all": 0, "branches": 0, "mirror": 0, "delete": 0, "tags": 0,
+             "dry-run": 0, "porcelain": 0, "force": 0, "force-with-lease": "?", "force-if-includes": 0,
+             "recurse-submodules": 1, "thin": 0, "receive-pack": 1, "exec": 1, "set-upstream": 0, "progress": 0,
+             "prune": 0, "verify": 0, "follow-tags": 0, "signed": "?", "atomic": 0, "push-option": 1,
+             "ipv4": 0, "ipv6": 0},
+}
+# Short options: 1 takes a value that may be the next word, "?" takes only the rest of its word.
+SHORT = {"commit": {"m": 1, "F": 1, "C": 1, "c": 1, "t": 1, "u": "?", "S": "?"}, "push": {"o": 1}}
 
 def repo_root(cwd):
     # From the event's cwd first: in a worktree, $CLAUDE_PROJECT_DIR still names the main checkout.
@@ -124,37 +139,53 @@ def program(seg):
             return k
     return None
 
+def long_option(sub, word):
+    """(full name, takes a value) for a long option as git would read it; a negated one is no-<name>.
+    An unknown or ambiguous spelling, which git rejects, is returned as written."""
+    name = word[2:].split("=", 1)[0].lower()
+    table = LONG[sub]
+    spellings = dict(table)
+    spellings.update({"no-" + n: 0 for n in table})
+    if name in spellings:
+        return name, spellings[name]
+    hits = [n for n in spellings if n.startswith(name)]
+    return (hits[0], spellings[hits[0]]) if len(hits) == 1 else (name, 0)
+
 def git_call(seg):
-    """(subcommand, -c values and global options, subcommand options) for git commit or push, else None."""
+    """(subcommand, global options and -c values, subcommand options, positional args) for git commit or push.
+    Options come back in full, as --name or --name=value, whatever abbreviation was typed."""
     k = program(seg)
     if k is None or seg[k] != "git":   # `echo git push -f` is not a push
         return None
     rest, globals_, i = seg[k + 1:], [], 0
     while i < len(rest) and rest[i].startswith("-"):   # global options before the subcommand
         globals_.append(rest[i].lower())
-        if rest[i] in ("-c", "-C", "--config-env"):
+        if rest[i] in GLOBAL_WITH_VALUE:
             i += 1
             globals_.append(rest[i].lower() if i < len(rest) else "")
         i += 1
-    if i >= len(rest) or rest[i] not in ("commit", "push"):
+    if i >= len(rest) or rest[i].lower() not in LONG:
         return None
-    sub, opts, skip = rest[i], [], False
-    for w in rest[i + 1:]:
+    sub, opts, args, skip, words = rest[i].lower(), [], [], False, iter(rest[i + 1:])
+    for w in words:
         if skip:
             skip = False
+        elif w == "--":   # everything after it is a path or a ref
+            args.extend(words)
         elif w.startswith("--"):
-            name = w.split("=", 1)[0].lower()
-            opts.append(name)
-            skip = "=" not in w and name in LONG_WITH_VALUE
+            name, value = long_option(sub, w)
+            opts.append("--" + name + ("=" + w.split("=", 1)[1] if "=" in w else ""))
+            skip = value == 1 and "=" not in w
         elif w.startswith("-") and len(w) > 1:
             for j, ch in enumerate(w[1:]):   # a short cluster such as -nm or -uno
                 opts.append("-" + ch)
-                if sub == "commit" and ch in COMMIT_SHORT_WITH_VALUE or sub == "push" and ch == "o":
-                    skip = j == len(w) - 2   # value in the next word when nothing follows the letter
+                value = SHORT[sub].get(ch, 0)
+                if value:   # the rest of the word is its value; a required one may be the next word
+                    skip = value == 1 and j == len(w) - 2
                     break
-                if sub == "commit" and ch in COMMIT_SHORT_OPTIONAL:
-                    break   # the rest of the word is its value; a bare -u or -S takes nothing from the next word
-    return sub, globals_, opts
+        else:
+            args.append(w)
+    return sub, globals_, opts, args
 
 def git_calls(command):
     return [c for c in (git_call(seg) for seg in segments(command)) if c] if "git" in command else []
@@ -162,9 +193,9 @@ def git_calls(command):
 def no_hook_bypass(command):
     if any(env_bypass(seg) for seg in segments(command)):
         return "Don't set GIT_CONFIG_* or ALLOW_PROTECTED; they switch the repo's git hooks off."
-    for sub, globals_, opts in git_calls(command):
+    for sub, globals_, opts, _ in git_calls(command):
         # `git commit -n` is --no-verify; `git push -n` is a dry run.
-        if (any(o in NO_VERIFY for o in opts) or sub == "commit" and "-n" in opts
+        if ("--no-verify" in opts or sub == "commit" and "-n" in opts
                 or any(g.startswith("--config-env") or "hookspath" in g for g in globals_)):
             return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, or --config-env). "
                     "Fix what the hook reports instead.")

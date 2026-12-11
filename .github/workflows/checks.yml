@@ -44,7 +44,7 @@ jobs:
         run: |
           status=0
           check() {
-            if ! python3 .githooks/commit-msg "$1"; then status=1; fi
+            if ! python3 .githooks/commit-msg --stored "$1"; then status=1; fi
           }
           if [ "$EVENT" = "pull_request" ]; then
             printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/title"

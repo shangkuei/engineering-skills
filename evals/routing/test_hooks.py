@@ -55,6 +55,12 @@ class CommitMsg(unittest.TestCase):
                     "Merge branch 'main'", "fixup! feat: add x", 'Revert "feat: add x"']:
             self.assertIsNone(commit_msg.check(msg), msg)
 
+    def test_stored_messages_keep_a_leading_hash_line(self):
+        # Git keeps a leading # line from `-m`, so on a finished commit that line is the subject.
+        msg = "# Not a conventional subject\n\nfeat: this is the body"
+        self.assertIn("conventional commit", commit_msg.check(msg, stored=True))
+        self.assertIsNone(commit_msg.check("feat: x\n\n# kept in the body", stored=True))
+
     def test_pr_titles_get_no_commit_exemptions(self):
         # The title becomes the squash commit on main, so "Merge ..." or "fixup! ..." must not pass there.
         for title in ["Merge branch 'x'", "fixup! feat: x", "WIP stuff"]:
@@ -114,7 +120,9 @@ class HookBypass(unittest.TestCase):
                     "git commit -S --no-verify -m x", "git commit --untracked-files --no-verify -m x",
                     "echo a\\\\\ngit push --no-verify", "cat <<'EOF'\nx\\\nEOF\ngit push --no-verify\nEOF",
                     "git add x # stage\ngit push --no-verify", "git status\n# then push\ngit push --no-verify",
-                    "git push origin a#b --no-verify"]:
+                    "git push origin a#b --no-verify", "git commit --no-verif -m x",
+                    "git --git-dir /r/.git --work-tree /r commit --no-verify -m x",
+                    "git --namespace n --git-dir=/r/.git push --no-verify", "git commit --all --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -127,19 +135,22 @@ class HookBypass(unittest.TestCase):
                     "git commit scripts/git_config.py -m x", "git commit -F - <<'EOF'\nmentions --no-verify\nEOF",
                     'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
                     "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t -n -m x",
-                    "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b",
+                    "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b", "git --git-dir /r/.git status",
+                    "git commit -- --no-verify", "git commit --amend --no-edit --no-verbose",
                     "git commit -m 'it'\''s # not --no-verify'"]:
             self.assertIsNone(blocked(cmd), cmd)
 
 class ForcePush(unittest.TestCase):
     def test_force_needs_an_explicit_lease(self):
         for cmd in ["git push -f", "git push --force origin x", "git push -fu origin x", "git push origin +x",
-                    "git push --force-with-lease", "git push --force-with-lease=x", "git push \\\n  -f origin x",
+                    "git push --force-with-lease", "git push --force-with-lease=x", "git push \\\n  -f origin x", "git push --force-w origin x", "git push --force-wi=x origin x",
+                    "git --git-dir /r/.git push -f",
                     "git add x\ngit push --force origin x\ngh pr create --body \"$(cat <<'EOF'\nbody\nEOF\n)\""]:
             self.assertIn("--force-with-lease=<branch>:<old-head>", blocked(cmd) or "", cmd)
 
     def test_lease_with_old_head_passes(self):
         for cmd in [f"git push --force-with-lease=x:{A} origin x", "git push -u origin x",
+                    f"git push --force-w=x:{A} origin x", "git push --force-if-includes origin x",
                     'git commit -m "docs: never git push --force"']:
             self.assertIsNone(blocked(cmd), cmd)
 

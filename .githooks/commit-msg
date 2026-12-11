@@ -11,12 +11,13 @@ GIT_WRITTEN = ("Merge ", "Revert \"", "fixup! ", "squash! ", "amend! ")
 # A PR title becomes the squash commit on main, so only GitHub's own revert title is exempt.
 TITLE_WRITTEN = ("Revert \"",)
 
-def subject(text):
-    """The first line that isn't blank or a git comment."""
-    return next((l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")), "")
+def subject(text, stored=False):
+    """The first line that isn't blank or, before git cleans the message up, a git comment. A stored message
+    is final: git keeps a leading # line from `-m`, so there it is the subject."""
+    return next((l.strip() for l in text.splitlines() if l.strip() and (stored or not l.startswith("#"))), "")
 
-def check(text, title=False):
-    s = subject(text)
+def check(text, title=False, stored=False):
+    s = subject(text, stored or title)
     if s.startswith(TITLE_WRITTEN if title else GIT_WRITTEN):
         return None
     if not re.match(rf"^({'|'.join(TYPES)})(\([\w./-]+\))?!?: \S", s):
@@ -24,10 +25,11 @@ def check(text, title=False):
                 f"(types: {', '.join(TYPES)}). Got: `{s}`")
 
 def main(argv):
-    title = "--title" in argv   # used by CI for the PR title
-    path = [a for a in argv[1:] if a != "--title"][0]
+    title = "--title" in argv     # used by CI for the PR title
+    stored = "--stored" in argv   # used by CI for commits already made
+    path = [a for a in argv[1:] if a not in ("--title", "--stored")][0]
     with open(path, encoding="utf-8") as f:
-        error = check(f.read(), title)
+        error = check(f.read(), title, stored)
     if error:
         print(error, file=sys.stderr)
         return 1
