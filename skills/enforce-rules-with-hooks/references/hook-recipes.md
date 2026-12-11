@@ -6,24 +6,31 @@ Templates for Steps 4 to 6 of [enforce-rules-with-hooks](../SKILL.md). Adapt the
 
 ### What the harness sends
 
-Both Claude Code and Codex pipe one JSON object to the hook on stdin.
+Claude Code, Codex, and Antigravity (CLI `agy`, App, and IDE) each pipe one JSON object to the hook on stdin. Claude Code and Codex share a shape; Antigravity differs in field names and in how a hook answers.
 
-| Field | Claude Code | Codex |
-|-------|-------------|-------|
-| `hook_event_name` | `PreToolUse`, `PostToolUse`, `Stop`, ... | Same names |
-| `tool_name` | `Bash`, `Edit`, `Write`, `NotebookEdit`, MCP tools as `mcp__server__tool` | `Bash` for shell; `apply_patch` for file edits (a matcher of `Edit` or `Write` also hits it) |
-| Shell command | `tool_input.command` | `tool_input.command` |
-| Edited file | `tool_input.file_path` | Inside the patch in `tool_input.command`, on `*** Add File:`, `*** Update File:`, `*** Delete File:`, and `*** Move to:` lines |
-| Working directory | `cwd` on stdin; the project root is `$CLAUDE_PROJECT_DIR` | `cwd` on stdin; no root variable, so use `git rev-parse --show-toplevel` from `cwd`. Patch paths are relative to `cwd` |
-| Second stop | `stop_hook_active: true` | `stop_hook_active: true` |
+| | Claude Code | Codex | Antigravity |
+|-|-------------|-------|-------------|
+| Project config | `.claude/settings.json` | `.codex/hooks.json` | `.agents/hooks.json`, keyed by a hook name you choose |
+| Events | `PreToolUse`, `PostToolUse`, `Stop`, ... | Same names | `PreToolUse`, `PostToolUse`, `Stop`, `SessionStart`, `PreInvocation`, `PostInvocation` |
+| Shell tool | `Bash` | `Bash` | `run_command` |
+| Shell command | `tool_input.command` | `tool_input.command` | `toolCall.args.CommandLine` |
+| Edit tools | `Edit`, `Write`, `NotebookEdit` | `apply_patch` (a matcher of `Edit` or `Write` also hits it) | `write_file`, `edit_file` |
+| Edited file | `tool_input.file_path` | Inside the patch in `tool_input.command`, on `*** Add File:`, `*** Update File:`, `*** Delete File:`, and `*** Move to:` lines, relative to `cwd` | `toolCall.args.Path` |
+| Working directory | `cwd`; the project root is `$CLAUDE_PROJECT_DIR` | `cwd`; no root variable, so run `git rev-parse --show-toplevel` from `cwd` | `cwd` (the agent's working directory) and `workspacePaths` |
+| Block a tool call | Exit 2, reason on stderr | Exit 2, reason on stderr | Print `{"decision": "deny", "reason": "..."}` and exit 0 |
+| Keep the agent going at `Stop` | Exit 2, reason on stderr | Exit 2, reason on stderr | Print `{"decision": "continue", "reason": "..."}` |
+| Already sent back once | `stop_hook_active: true` | `stop_hook_active: true` | `continuationActive: true` |
+| Trust | Runs from committed settings | Runs only after the user trusts it with `/hooks`, and again after each change | Not documented |
 
-Sources: the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) and the [Codex hooks page](https://learn.chatgpt.com/docs/hooks), both read 2026-12-11. Re-check the Codex column against the docs for the installed version.
+Sources: the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks), the [Codex hooks page](https://learn.chatgpt.com/docs/hooks), and the [Antigravity hooks page](https://antigravity.google/docs/hooks), all read 2026-12-11. Re-check the Codex and Antigravity columns against the docs for the installed version. Antigravity's docs don't say what a crashing hook does, so its guard catches every error and answers `deny` itself.
 
-Exit 2 with the reason on stderr blocks a `PreToolUse` call in both. On `Stop`, exit 2 sends the agent back to work with the reason as its next instruction. Any other non-zero exit is a non-blocking error, so a crashing guard lets the call through; catch every exception and exit 2. On exit 0, plain stderr does not reach the model. To warn an agent without blocking, use the harness's JSON output (Claude Code's `hookSpecificOutput.additionalContext`, for one) or exit 2 from `PostToolUse`, which reports after the tool ran. Codex runs project hooks only after the user trusts them with `/hooks`, and asks again when a hook changes, so tell the user to do that once after installing.
+Since the three differ only at the edges, write one guard with a small adapter: read the command or path from whichever shape arrived, run the same rules, and answer in that harness's form. Pass `--harness antigravity` from `.agents/hooks.json` so the script never has to guess.
+
+Exit 2 with the reason on stderr blocks a `PreToolUse` call in Claude Code and Codex. On `Stop`, exit 2 sends the agent back to work with the reason as its next instruction. Any other non-zero exit is a non-blocking error, so a crashing guard lets the call through; catch every exception and exit 2. On exit 0, plain stderr does not reach the model. To warn an agent without blocking, use the harness's JSON output (Claude Code's `hookSpecificOutput.additionalContext`, for one) or exit 2 from `PostToolUse`, which reports after the tool ran. Codex runs project hooks only after the user trusts them with `/hooks`, and asks again when a hook changes, so tell the user to do that once after installing.
 
 ### Shared guard script
 
-One script serves both harnesses. Each rule is a function that returns an error message or `None`.
+One script serves all three harnesses. Each rule is a function that returns an error message or `None`. A complete working example, with tests, is this pack's own `scripts/agent_guard.py` and `evals/routing/test_hooks.py`.
 
 ```python
 #!/usr/bin/env python3
@@ -136,36 +143,46 @@ def no_protected_edit(paths, cwd, root):
         if rel in PROTECTED_FILES or rel.startswith(PROTECTED_DIRS):
             return f"{rel} is a human-only path (see AGENTS.md). Ask the user before changing it."
 
-def edited_paths(tool_name, tool_input):
-    if tool_name == "apply_patch":   # Codex: paths live in the patch text
-        return re.findall(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$",
-                          tool_input.get("command") or "", flags=re.M)
+def tool_call(event, harness):
+    """(shell command or None, edited paths) from whichever harness sent the event."""
+    if harness == "antigravity":   # camelCase; arguments under toolCall.args
+        args = (event.get("toolCall") or {}).get("args") or {}
+        return args.get("CommandLine"), [args["Path"]] if args.get("Path") else []
+    name, tool_input = event.get("tool_name") or "", event.get("tool_input") or {}
+    if name == "Bash":
+        return tool_input.get("command") or "", []
+    if name == "apply_patch":   # Codex: paths live in the patch text
+        return None, re.findall(r"^\*\*\* (?:(?:Add|Update|Delete) File|Move to): (.+)$",
+                                tool_input.get("command") or "", flags=re.M)
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
-    return [path] if path else []
+    return None, [path] if path else []
 
-def check(event):
+def check(event, harness):
     if not isinstance(event, dict):
         raise ValueError("hook input is not a JSON object")
     cwd = event.get("cwd") or os.getcwd()
     root = repo_root(cwd)
-    name, tool_input = event.get("tool_name") or "", event.get("tool_input") or {}
-    if name == "Bash":
-        command = tool_input.get("command") or ""
+    command, paths = tool_call(event, harness)
+    if command is not None:
         return no_hook_bypass(command) or git_hooks_enabled(command, root)
-    return no_protected_edit(edited_paths(name, tool_input), cwd, root)
+    return no_protected_edit(paths, cwd, root)
 
-def main():
+def main(argv):
+    harness = argv[argv.index("--harness") + 1] if "--harness" in argv else "claude"
     try:
-        error = check(json.load(sys.stdin))
-    except Exception as e:   # fail closed: exit 1 would let the tool call run
+        error = check(json.load(sys.stdin), harness)
+    except Exception as e:   # fail closed: any other exit code lets the tool call run
         error = f"hook: could not check this tool call ({e}); blocking to be safe."
+    if harness == "antigravity":   # answers in JSON, not exit codes
+        print(json.dumps({"decision": "deny", "reason": error} if error else {"decision": "allow"}))
+        return 0
     if error:
         print(error, file=sys.stderr)
         return 2
     return 0
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
 ```
 
 `git_hooks_enabled` covers the gap that `core.hooksPath` isn't cloned, so a fresh clone (a new cloud session, say) runs no git hooks. It blocks and names the command rather than changing git config behind the user's back, so the step shows up in the transcript. Drop it if the repo uses a hook manager that installs itself.
@@ -202,6 +219,21 @@ if __name__ == "__main__":
 }
 ```
 
+`.agents/hooks.json` (Antigravity):
+
+```json
+{
+  "agent-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command|write_file|edit_file",
+        "hooks": [{ "type": "command", "command": "python3 \"$(git rev-parse --show-toplevel)\"/scripts/hooks/agent_guard.py --harness antigravity" }]
+      }
+    ]
+  }
+}
+```
+
 ### Stop hook: don't finish without the checks
 
 Blocks the end of a turn when files changed since the last commit and the check command hasn't passed on them. It lets the agent stop the second time, so it never loops.
@@ -231,22 +263,28 @@ def check(event):
         return (f"`{' '.join(CHECK)}` fails on your uncommitted changes. Fix it, or tell the user why not, "
                 f"before finishing.\n{res.stdout[-2000:]}{res.stderr[-2000:]}")
 
-def main():
+def main(argv):
+    antigravity = "--harness" in argv and "antigravity" in argv
     try:
         event = json.load(sys.stdin)
     except ValueError:
         event = {}
+    if antigravity and isinstance(event, dict):
+        event["stop_hook_active"] = event.get("continuationActive")   # same meaning, different name
     try:
         error = check(event)
     except Exception as e:   # fail closed: exit 1 would let the agent stop unchecked
         error = f"Could not run the checks ({e}). Run `{' '.join(CHECK)}` yourself before finishing."
+    if antigravity:
+        print(json.dumps({"decision": "continue", "reason": error} if error else {"decision": "stop"}))
+        return 0
     if error:
         print(error, file=sys.stderr)
         return 2
     return 0
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
 ```
 
 ## Git hooks

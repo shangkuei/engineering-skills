@@ -1,15 +1,35 @@
 #!/usr/bin/env python3
-"""Git pre-push hook: run the routing diff on every commit this push sends.
+"""Git pre-push hook, for every commit this push sends:
+
+- run the unit tests in evals/routing on that commit's files, and block when they fail
+- warn when the push changes a human-only path, which needs the maintainer's approval (AGENTS.md, Merging)
+- run the routing diff, and block when routing regresses
 
 Git passes the resolved refs on stdin, one `<local ref> <local sha> <remote ref> <remote sha>`
 line per ref, so no command-line parsing is needed. Enable once per clone with:
 
     git config core.hooksPath .githooks
 """
-import os, subprocess, sys
+import os, subprocess, sys, tempfile
 
 ZERO_SHA = "0" * 40
 BASE = "origin/main"
+HUMAN_ONLY = (".githooks/", "scripts/", ".claude/", ".codex/", ".agents/", ".github/", "docs/licenses/")
+HUMAN_ONLY_FILES = ("AGENTS.md", "CLAUDE.md", "LICENSE")
+
+def human_only(paths):
+    return [p for p in paths if p in HUMAN_ONLY_FILES or p.startswith(HUMAN_ONLY)]
+
+def unit_tests(root, commit):
+    """Run evals/routing's unit tests on the commit's own files, not the working tree. None when they pass."""
+    with tempfile.TemporaryDirectory() as tmp:
+        archive = subprocess.run(["git", "archive", commit, "evals", "scripts", ".githooks"], cwd=root, capture_output=True)
+        if archive.returncode != 0:
+            return "could not read the commit's files: " + archive.stderr.decode(errors="replace")
+        subprocess.run(["tar", "-x", "-C", tmp], input=archive.stdout, check=True)
+        res = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "evals/routing"], cwd=tmp,
+                             capture_output=True, text=True)
+        return None if res.returncode == 0 else res.stdout + res.stderr
 
 def pushed_commits(lines):
     """Distinct local objects the push sends, in order. Deletions send nothing."""
@@ -31,6 +51,16 @@ def main():
                                 cwd=root, capture_output=True, text=True).stdout.strip()
         if not commit:
             continue  # not a commit (e.g. a tagged blob), so no skills to check
+        failed = unit_tests(root, commit)
+        if failed:
+            print(f"Push blocked: the unit tests in evals/routing fail on {commit[:12]}.\n{failed}", file=sys.stderr)
+            return 1
+        changed = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{BASE}...{commit}"], cwd=root,
+                                 capture_output=True, text=True).stdout.splitlines()
+        protected = human_only(changed)
+        if protected:
+            print(f"Note: {commit[:12]} changes human-only paths ({', '.join(protected)}). The PR needs the "
+                  "maintainer's approval in the conversation or on the PR before it merges.", file=sys.stderr)
         res = subprocess.run([sys.executable, "evals/routing/routing_diff.py", "--base", BASE, "--head", commit,
                               "--model", model], cwd=root, capture_output=True, text=True)
         if res.returncode != 0:

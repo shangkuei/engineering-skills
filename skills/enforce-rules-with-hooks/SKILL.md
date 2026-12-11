@@ -1,6 +1,6 @@
 ---
 name: enforce-rules-with-hooks
-description: Audits the rules agents are told to follow in AGENTS.md, CLAUDE.md, rules folders, and agent memory, and moves each one a machine can decide into a git hook (pre-commit, commit-msg, pre-push) or an agent hook (Claude Code or Codex PreToolUse, PostToolUse, Stop), leaving prose only for judgment calls. Use when the user wants rules enforced by hooks instead of trusted to the agent, asks which AGENTS.md or memory rules could be hooks, wants a git hook or an agent hook for a workflow rule (commit format, protected paths, no --no-verify, no push to main, run checks before saying done), or sees agents skip a written workflow rule. Not for a mistake in the code itself, such as a banned import, type, or pattern (use constraint-driven-development), choosing quality thresholds (use constraint-driven-development), writing a repo's PR and merge rules (use pr-review-and-merge-policy), or CI pipelines (use ci-cd-and-automation).
+description: Audits the rules agents are told to follow in AGENTS.md, CLAUDE.md, rules folders, and agent memory, and moves each one a machine can decide into a git hook (pre-commit, commit-msg, pre-push) or an agent hook (Claude Code, Codex, or Antigravity PreToolUse, PostToolUse, Stop), leaving prose only for judgment calls. Use when the user wants rules enforced by hooks instead of trusted to the agent, asks which AGENTS.md or memory rules could be hooks, wants a git hook or an agent hook for a workflow rule (commit format, protected paths, no --no-verify, no push to main, run checks before saying done), or sees agents skip a written workflow rule. Not for a mistake in the code itself, such as a banned import, type, or pattern (use constraint-driven-development), choosing quality thresholds (use constraint-driven-development), writing a repo's PR and merge rules (use pr-review-and-merge-policy), or CI pipelines (use ci-cd-and-automation).
 ---
 
 # Enforce Rules with Hooks
@@ -37,7 +37,7 @@ Read every place an agent takes rules from, in the repo and outside it:
 |--------|-------|
 | Repo instruction files | `AGENTS.md`, `CLAUDE.md` (and the files they import), `CONTRIBUTING.md`, `.github/copilot-instructions.md` |
 | Rules folders | `.claude/rules/`, `.cursor/rules/`, nested `AGENTS.md` files |
-| Agent memory | Claude Code auto-memory and project memory, Codex memory, any memory store the harness offers. Ask the user to point at memory you cannot read. |
+| Agent memory | Claude Code auto-memory and project memory, Codex and Antigravity memory, any memory store the harness offers. Ask the user to point at memory you cannot read. |
 | Hooks already present | `core.hooksPath`, `.git/hooks/`, `.githooks/`, `lefthook.yml`, `.pre-commit-config.yaml`, `.husky/`, `simple-git-hooks` in `package.json`, `.claude/settings.json`, `.codex/hooks.json` |
 | Checks already present | CI workflows, lint and formatter configs, `CONSTRAINTS.md` |
 
@@ -82,7 +82,7 @@ Detect the manager before writing anything (Step 1 listed where to look), and ad
 - **lefthook, pre-commit, husky, or simple-git-hooks present:** add the hook there. Two managers both set `core.hooksPath`, one silently wins, and the other's hooks stop running.
 - **None present:** put executable scripts in `.githooks/` and enable them with `git config core.hooksPath .githooks`. That setting is not cloned, so write the command into the setup section of `README.md` or `AGENTS.md`, and add an agent hook that blocks a commit or push while it is unset and names the command to run, rather than changing git config silently. Never override a `core.hooksPath` that is already set; report it to the user instead.
 
-Agent hooks go in the project's committed settings so every session gets them: `.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex. Wire both to the same script. Templates for each are in [references/hook-recipes.md](references/hook-recipes.md).
+Agent hooks go in the project's committed settings so every session gets them: `.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex, `.agents/hooks.json` for Antigravity. Wire every harness the repo uses to the same script. Templates for each are in [references/hook-recipes.md](references/hook-recipes.md).
 
 **Install order.** The hooks protect their own files and the instruction files (Step 5), so once they are on, the agent can no longer change those paths. Write and prove the hooks (Steps 5 and 6), shrink the prose (Step 7), and only then switch them on: wire the agent hooks and set `core.hooksPath` last. Hand the commit of the protected files to the user, who commits them with the human escape hatch the hooks allow.
 
@@ -95,7 +95,7 @@ Agent hooks go in the project's committed settings so every session gets them: `
 - **Protect the hooks themselves.** Put the hook scripts and their wiring (`.githooks/`, the scripts folder, `.claude/`, `.codex/`, the hook manager's config) on the protected-path list, or an agent blocked by a hook can edit the hook.
 - **Match classes, not spellings.** Git flags take abbreviations (`--no-verify` is also `--no-veri`, and `-n` on a commit), config keys ignore case, and the same bypass has several routes (`-c core.hooksPath=`, `GIT_CONFIG_*`, `--config-env`). Match the class case-insensitively and test each spelling.
 - **Stay fast.** `pre-commit` and `PreToolUse` run on every commit or tool call: keep them under a second or two. Slow checks go to `pre-push` or CI.
-- **Agent hook exit codes.** In both Claude Code and Codex, exit 2 with the reason on stderr blocks a `PreToolUse` call and, on `Stop`, makes the agent continue with the reason as its next instruction. On `PostToolUse` the tool already ran, so exit 2 only reports. A `Stop` hook must let the agent stop once it has already been sent back (both set `stop_hook_active`), or it loops.
+- **Answer in each harness's form.** In Claude Code and Codex, exit 2 with the reason on stderr blocks a `PreToolUse` call and, on `Stop`, makes the agent continue with the reason as its next instruction. Antigravity reads a JSON decision on stdout instead (`deny` for a tool call, `continue` at `Stop`). On `PostToolUse` the tool already ran, so a hook can only report. A `Stop` hook must let the agent stop once it has already been sent back (`stop_hook_active`, or `continuationActive` in Antigravity), or it loops.
 - **Say what it is.** A hook is a guard against habit and forgetting, not a security boundary. Anyone can delete it or pass a flag around it. Write that in the script's header, and block whole classes of bypass you know about without chasing deliberate ones.
 
 ### Step 6: Prove each hook

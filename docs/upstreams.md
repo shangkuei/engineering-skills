@@ -193,7 +193,7 @@ A local Codex review of the port (`codex review --commit`) led to five follow-up
 
 ## enforce-rules-with-hooks (2026-12-11)
 
-New skill [enforce-rules-with-hooks](../skills/enforce-rules-with-hooks/SKILL.md), which moves the workflow rules agents are told to follow into git hooks and agent hooks. The hook-point table, the hook contract, and the recipes are this pack's own, modelled on its [pre-push routing hook](../.githooks/pre-push) and [agent guard](../scripts/routing_eval_hook.py). One idea came from pstack, pinned to the same commit as the earlier port, [16c0dd4](https://github.com/backnotprop/pstack/tree/16c0dd4f8ba0b3a56e73216298948df6950f2d55), under the [MIT license](licenses/pstack.txt).
+New skill [enforce-rules-with-hooks](../skills/enforce-rules-with-hooks/SKILL.md), which moves the workflow rules agents are told to follow into git hooks and agent hooks. The hook-point table, the hook contract, and the recipes are this pack's own, modelled on its [pre-push routing hook](../.githooks/pre-push) and [agent guard](../scripts/agent_guard.py). One idea came from pstack, pinned to the same commit as the earlier port, [16c0dd4](https://github.com/backnotprop/pstack/tree/16c0dd4f8ba0b3a56e73216298948df6950f2d55), under the [MIT license](licenses/pstack.txt).
 
 | Source | Destination | Behavior adopted |
 | --- | --- | --- |

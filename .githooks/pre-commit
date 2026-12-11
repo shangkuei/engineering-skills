@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""Git pre-commit hook: copies of a shared reference stay identical (AGENTS.md, Editing skills).
+
+Runs scripts/check-shared-refs.sh on the staged tree when a commit touches references/shared/.
+"""
+import subprocess, sys
+
+def touches_shared(paths):
+    return any("/references/shared/" in p for p in paths)
+
+def main():
+    # --no-renames lists both sides of a move, so moving a shared copy away still counts.
+    staged = subprocess.run(["git", "diff", "--cached", "--name-only", "--no-renames"], capture_output=True, text=True)
+    if staged.returncode != 0:
+        print("pre-commit: could not list staged files; blocking to be safe.", file=sys.stderr)
+        return 1
+    if not touches_shared(staged.stdout.splitlines()):
+        return 0
+    root = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip()
+    res = subprocess.run([f"{root}/scripts/check-shared-refs.sh"], capture_output=True, text=True)
+    if res.returncode != 0:
+        print(res.stdout + res.stderr, file=sys.stderr)
+        print("Shared references differ. Update every copy under skills/*/references/shared/ to match, "
+              "then commit again.", file=sys.stderr)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main())

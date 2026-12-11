@@ -13,17 +13,32 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
 | `docs/licenses/` | License texts of upstream sources other than the baseline, which is in `LICENSE`. |
 | `evals/routing/` | Routing eval: which skill `claude -p` picks first for each prompt. `routing_diff.py` compares two revisions for the skills whose trigger changed. |
-| `.githooks/pre-push` | Git hook that runs `routing_diff.py` on every commit a push sends. Enable with `git config core.hooksPath .githooks`. |
-| `scripts/routing_eval_hook.py` | Claude Code `PreToolUse` hook, set in `.claude/settings.json`, that stops an agent pushing with the pre-push hook disabled or skipped. |
+| `.githooks/` | Git hooks: `commit-msg`, `pre-commit`, and `pre-push` (see Enforced rules). Enable once per clone with `git config core.hooksPath .githooks`. |
+| `scripts/agent_guard.py` | Agent `PreToolUse` hook for shell commands, wired for Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`), and Antigravity (`.agents/hooks.json`). Codex runs it only after you trust it with `/hooks`. |
 | `scripts/check-shared-refs.sh` | Fails when the copies of a shared reference differ. |
 
 ## Editing skills
 
 - **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `ship`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
 - **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The `.githooks/pre-push` hook runs the same comparison on every push and blocks it when routing regresses or a changed skill has no eval prompts; enable it once with `git config core.hooksPath .githooks`.
-- **The routing gate catches a forgotten eval; it is not a security boundary.** Anyone can skip a git hook. `scripts/routing_eval_hook.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched case-insensitively. A new spelling of one of those classes is a bug to fix there. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
+- **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched case-insensitively where git reads them. A new spelling of one of those classes, or a legitimate command it blocks, is a bug to fix there with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
 - **Keep each skill self-contained.** A skill must work when it is installed alone, which is why shared references are copied, not linked. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
 - When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
+
+## Enforced rules
+
+These rules are checked by hooks, so the hook's message is the authority. Don't route around one; if it blocks legitimate work, fix the hook.
+
+| Rule | Enforced by | Effect |
+| --- | --- | --- |
+| Conventional commit subjects | `.githooks/commit-msg` | Block |
+| Copies of a shared reference stay identical | `.githooks/pre-commit`, when a commit touches `references/shared/` | Block |
+| Unit tests in `evals/routing` pass | `.githooks/pre-push`, on each pushed commit's own files | Block |
+| Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Block |
+| Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Warn |
+| Git hooks stay on and aren't skipped | `scripts/agent_guard.py` | Block |
+| Force-push only as `--force-with-lease=<branch>:<old-head>` | `scripts/agent_guard.py` | Block |
+| Merge only with the pinned call (`sha=<head>`, `merge_method=squash`), never `gh pr merge` | `scripts/agent_guard.py` | Block |
 
 ## Porting from upstream
 
@@ -145,7 +160,7 @@ Who merges: the authoring agent, once the above holds. Merge pinned to the head 
 
 Merge method: squash only; the repository allows no other method, and the branch is deleted after merge.
 
-Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
+Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.codex/`, `.agents/`, `.github/`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `docs/licenses/`. These hold the checks and the rules themselves, so a change to them needs the maintainer even when Codex is clean.
 
 Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 

@@ -1,0 +1,145 @@
+"""Unit tests for the git hooks in .githooks/ and the agent guard in scripts/agent_guard.py."""
+import importlib.machinery, importlib.util, json, os, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+sys.path.insert(0, os.path.join(ROOT, "scripts"))
+import agent_guard as guard
+
+def load_hook(name):
+    path = os.path.join(ROOT, ".githooks", name)
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), path)
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+pre_push, commit_msg, pre_commit = load_hook("pre-push"), load_hook("commit-msg"), load_hook("pre-commit")
+A, B, Z = "a" * 40, "b" * 40, "0" * 40
+
+def blocked(command):
+    """The first rule error for a shell command, ignoring whether git hooks are enabled in this clone."""
+    return next((e for e in (rule(command) for rule in guard.RULES) if e), None)
+
+class PrePush(unittest.TestCase):
+    def test_every_pushed_ref_is_checked_once(self):
+        # Git resolves --repo, --tags, refspecs and the rest; the hook only reads what git hands it.
+        lines = [f"refs/heads/feature {A} refs/heads/feature {Z}",
+                 f"refs/tags/v1 {B} refs/tags/v1 {Z}",
+                 f"refs/heads/other {A} refs/heads/other {Z}"]
+        self.assertEqual(pre_push.pushed_commits(lines), [A, B])
+
+    def test_deletions_send_nothing(self):
+        self.assertEqual(pre_push.pushed_commits([f"(delete) {Z} refs/heads/old {A}"]), [])
+
+    def test_human_only_paths(self):
+        changed = ["skills/x/SKILL.md", "AGENTS.md", "AGENTS.md.bak", ".githooks/pre-push", "docs/licenses/a.txt",
+                   "docs/upstreams.md", ".agents/hooks.json"]
+        self.assertEqual(pre_push.human_only(changed),
+                         ["AGENTS.md", ".githooks/pre-push", "docs/licenses/a.txt", ".agents/hooks.json"])
+
+class CommitMsg(unittest.TestCase):
+    def test_conventional_subjects_pass(self):
+        for msg in ["feat: add x", "fix(hooks): y", "docs!: z", "\n# comment\nchore: w\n\nbody",
+                    "Merge branch 'main'", "fixup! feat: add x", 'Revert "feat: add x"']:
+            self.assertIsNone(commit_msg.check(msg), msg)
+
+    def test_other_subjects_fail_and_name_the_fix(self):
+        for msg in ["updated stuff", "Feat: x", "feat:x", "feature: x", "", "# only a comment"]:
+            self.assertIn("conventional commit", commit_msg.check(msg), msg)
+
+class PreCommit(unittest.TestCase):
+    def test_only_shared_references_trigger_the_check(self):
+        self.assertTrue(pre_commit.touches_shared(["skills/a/references/shared/x.md"]))
+        self.assertFalse(pre_commit.touches_shared(["skills/a/references/x.md", "README.md"]))
+
+class HookBypass(unittest.TestCase):
+    def test_bypasses_are_blocked(self):
+        # Without these, an agent could publish a change the git hooks never saw. Git option names and
+        # config keys are case- and prefix-flexible, so each class of bypass is matched whole.
+        for cmd in ["git push --no-verify", "git push --no-veri origin x", "git commit -n -m x", "git commit -nm x",
+                    "git commit -nmfix", "git -c core.hooksPath=/dev/null push", "git -c CORE.HOOKSPATH=x PUSH",
+                    "(git push --no-verify origin x)", "git push --no-verif", "git --config-env=core.hooksPath=H push",
+                    "GIT_CONFIG_PARAMETERS=\"'core.hookspath'='/x'\" git push",
+                    "GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/x git push",
+                    "export GIT_CONFIG_GLOBAL=/x; git commit -m x",
+                    "cat <<EOF > x\nhi\nEOF\ngit commit --no-verify -m x", "git add .\ngit commit -n -m x"]:
+            self.assertIn("Don't", blocked(cmd) or "", cmd)
+
+    def test_ordinary_commands_pass(self):
+        # A guard that fires on legitimate work teaches everyone to bypass it.
+        for cmd in ["ls -n", "git status", "git config --get core.hooksPath", "git config core.hooksPath .githooks",
+                    'git commit -m "docs: explain core.hooksPath setup"', 'git commit -m "fix: catch --no-verify"',
+                    "git commit --message=--no-verify", "git commit -m x && ls -n", 'git commit -am "-n in message"',
+                    "git commit -uno -m x", "git commit --no-verbose -m x", "git commit --amend --no-edit",
+                    "git push -n origin x", "git push origin fix/git_config-parse", "git push -u origin docs/hookspath",
+                    "git commit scripts/git_config.py -m x", "git commit -F - <<'EOF'\nmentions --no-verify\nEOF",
+                    'git commit -m "line1\n--no-verify in body"', 'echo "unterminated']:
+            self.assertIsNone(blocked(cmd), cmd)
+
+class ForcePush(unittest.TestCase):
+    def test_force_needs_an_explicit_lease(self):
+        for cmd in ["git push -f", "git push --force origin x", "git push -fu origin x", "git push origin +x",
+                    "git push --force-with-lease", "git push --force-with-lease=x"]:
+            self.assertIn("--force-with-lease=<branch>:<old-head>", blocked(cmd) or "", cmd)
+
+    def test_lease_with_old_head_passes(self):
+        for cmd in [f"git push --force-with-lease=x:{A} origin x", "git push -u origin x",
+                    'git commit -m "docs: never git push --force"']:
+            self.assertIsNone(blocked(cmd), cmd)
+
+class PinnedMerge(unittest.TestCase):
+    URL = "repos/shangkuei/engineering-skills/pulls/12/merge"
+
+    def test_unpinned_merges_are_blocked(self):
+        for cmd in ["gh pr merge 12 --squash", f"gh api -X PUT {self.URL}", f"gh api -X PUT {self.URL} -f sha=",
+                    f"gh api -X PUT {self.URL} -f sha={A}", f"gh api -X PUT {self.URL} -f merge_method=squash",
+                    f"gh api -X PUT {self.URL} -f sha={A} -f merge_method=merge"]:
+            self.assertIn("AGENTS.md, Merging", blocked(cmd) or "", cmd)
+
+    def test_pinned_squash_merge_passes(self):
+        for cmd in [f"gh api -X PUT {self.URL} -f sha={A} -f merge_method=squash",
+                    f"gh api -X PUT {self.URL} --field=sha={A} --raw-field=merge_method=squash",
+                    f"gh api {self.URL.replace('/merge', '')}", "gh api repos/o/r/pulls/12/merges"]:
+            self.assertIsNone(blocked(cmd), cmd)
+
+class Harnesses(unittest.TestCase):
+    def run_guard(self, event, *args):
+        return subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "agent_guard.py"), *args],
+                              input=event if isinstance(event, str) else json.dumps(event),
+                              capture_output=True, text=True)
+
+    def test_claude_and_codex_block_with_exit_2(self):
+        res = self.run_guard({"tool_name": "Bash", "tool_input": {"command": "git push --no-verify"}})
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("Don't skip", res.stderr)
+
+    def test_antigravity_blocks_with_a_json_decision(self):
+        res = self.run_guard({"toolCall": {"args": {"CommandLine": "git push --no-verify"}}},
+                             "--harness", "antigravity")
+        self.assertEqual(res.returncode, 0)
+        self.assertEqual(json.loads(res.stdout)["decision"], "deny")
+        res = self.run_guard({"toolCall": {"args": {"CommandLine": "ls"}}}, "--harness", "antigravity")
+        self.assertEqual(json.loads(res.stdout), {"decision": "allow"})
+
+    def test_bad_input_fails_closed(self):
+        for bad in ["not json", "[1]"]:
+            self.assertEqual(self.run_guard(bad).returncode, 2, bad)
+        self.assertEqual(json.loads(self.run_guard("not json", "--harness", "antigravity").stdout)["decision"], "deny")
+
+    def test_other_tools_pass(self):
+        self.assertEqual(self.run_guard({"tool_name": "Edit", "tool_input": {"file_path": "x"}}).returncode, 0)
+
+    def test_git_hooks_must_be_on(self):
+        with tempfile.TemporaryDirectory() as repo:
+            subprocess.run(["git", "init", "-q", repo], check=True)
+            event = {"tool_name": "Bash", "tool_input": {"command": "git push"}, "cwd": repo}
+            res = self.run_guard(event)
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("git config core.hooksPath .githooks", res.stderr)
+            subprocess.run(["git", "config", "core.hooksPath", "/custom"], cwd=repo, check=True)
+            self.assertIn("Ask the user", self.run_guard(event).stderr)
+            subprocess.run(["git", "config", "core.hooksPath", ".githooks"], cwd=repo, check=True)
+            self.assertEqual(self.run_guard(event).returncode, 0)
+
+if __name__ == "__main__":
+    unittest.main()

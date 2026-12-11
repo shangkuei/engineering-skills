@@ -34,11 +34,11 @@ It exits 1 when a set loses more than one hit (two runs of the same descriptions
 git config core.hooksPath .githooks
 ```
 
-For agents, the Claude Code hook in `.claude/settings.json` (`scripts/routing_eval_hook.py`) sets `core.hooksPath` on the first push in a clone that has none, such as a new remote environment. It blocks `--no-verify` or a `core.hooksPath` override on a push, and a push when `core.hooksPath` points somewhere else.
+For agents, `scripts/agent_guard.py` (wired for Claude Code, Codex, and Antigravity) blocks a commit or push in a clone where `core.hooksPath` is unset, such as a new remote environment, and names the command that turns the hooks on. It also blocks `--no-verify`, `commit -n`, or a `core.hooksPath` override, and a commit or push when `core.hooksPath` points somewhere else.
 
 The eval needs the `claude` CLI, signed in, with network access to the Claude API. Where it is missing, a push that changes a trigger is blocked with a message saying so; push that change from a machine that can run the eval. Pushes without a trigger change are unaffected. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
 
-Unit tests for the deterministic parts: `python3 -m unittest discover evals/routing`.
+Unit tests for the deterministic parts and for the hooks: `python3 -m unittest discover evals/routing`.
 
 ## review-audit.json
 
