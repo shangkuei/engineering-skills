@@ -50,9 +50,10 @@ NO_VERIFY = ("--no-veri", "--no-verif", "--no-verify")        # shortest unambig
 # Environment variables that hand git extra config, plus the human-only escape hatch below.
 BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+|_VALUE_\d+)?$|ALLOW_PROTECTED$")
 PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
-COMMIT_SHORT_WITH_VALUE = set("mFCcSu")                       # -m msg, -F file, -uno, ...
+COMMIT_SHORT_WITH_VALUE = set("mFCct")                       # -m msg, -F file, -t file: value may be the next word
+COMMIT_SHORT_OPTIONAL = set("uS")                         # -uno, -S<key>: value only when attached
 LONG_WITH_VALUE = ("--message", "--file", "--template", "--reuse-message", "--reedit-message", "--author",
-                   "--date", "--fixup", "--squash", "--trailer", "--cleanup", "--untracked-files",
+                   "--date", "--fixup", "--squash", "--trailer", "--cleanup",
                    "--pathspec-from-file", "--repo", "--push-option", "--receive-pack", "--exec")
 
 def repo_root(cwd):
@@ -62,6 +63,7 @@ def repo_root(cwd):
 
 def segments(command):
     """Words of each simple command, split on ; && || | ( ) and newlines. Heredoc bodies are data, so drop them."""
+    command = command.replace("\\\n", "")   # a backslash-newline continues the same command
     for tag in re.findall(r"<<-?\s*['\"]?(\w+)['\"]?", command):
         command = re.sub(rf"(<<-?\s*['\"]?{tag}['\"]?[^\n]*)\n.*?\n\s*{tag}\s*(?=\n|$)", r"\1\n", command,
                          count=1, flags=re.S)
@@ -122,6 +124,8 @@ def git_call(seg):
                 if sub == "commit" and ch in COMMIT_SHORT_WITH_VALUE or sub == "push" and ch == "o":
                     skip = j == len(w) - 2   # value in the next word when nothing follows the letter
                     break
+                if sub == "commit" and ch in COMMIT_SHORT_OPTIONAL:
+                    break   # the rest of the word is its value; a bare -u or -S takes nothing from the next word
     return sub, globals_, opts
 
 def git_calls(command):

@@ -37,6 +37,18 @@ class PrePush(unittest.TestCase):
         self.assertEqual(pre_push.human_only(changed),
                          ["AGENTS.md", ".githooks/pre-push", "docs/licenses/a.txt", ".agents/hooks.json"])
 
+    def test_tests_run_without_the_pushed_repos_git_variables(self):
+        # From a linked worktree git hands the hook GIT_DIR; the tests' own repos must not inherit it.
+        saved = {k: os.environ.get(k) for k in ("GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE")}
+        os.environ.update(GIT_DIR="/x/.git", GIT_INDEX_FILE="/x/index", GIT_WORK_TREE="/x")
+        try:
+            env = pre_push.without_repo_env(ROOT)
+        finally:
+            for k, v in saved.items():
+                os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+        self.assertFalse({"GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"} & set(env))
+        self.assertIn("PATH", env)
+
 class CommitMsg(unittest.TestCase):
     def test_conventional_subjects_pass(self):
         for msg in ["feat: add x", "fix(hooks): y", "docs!: z", "\n# comment\nchore: w\n\nbody",
@@ -97,7 +109,9 @@ class HookBypass(unittest.TestCase):
                     "export GIT_CONFIG_GLOBAL=/x; git commit -m x",
                     "cat <<EOF > x\nhi\nEOF\ngit commit --no-verify -m x", "git add .\ngit commit -n -m x",
                     "git add x\ngit push --no-verify\ncat <<EOF > f\nb\nEOF",
-                    "env GIT_CONFIG_GLOBAL=/x git push", "sudo git push --no-verify"]:
+                    "env GIT_CONFIG_GLOBAL=/x git push", "sudo git push --no-verify",
+                    "git push \\\n--no-verify origin x", "git commit -u --no-verify -m x",
+                    "git commit -S --no-verify -m x", "git commit --untracked-files --no-verify -m x"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -109,13 +123,14 @@ class HookBypass(unittest.TestCase):
                     "git push -n origin x", "git push origin fix/git_config-parse", "git push -u origin docs/hookspath",
                     "git commit scripts/git_config.py -m x", "git commit -F - <<'EOF'\nmentions --no-verify\nEOF",
                     'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
-                    "GIT_CONFIG_NOSYSTEM=1 git status"]:
+                    "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t tmpl -m x",
+                    "git commit \\\n-m x"]:
             self.assertIsNone(blocked(cmd), cmd)
 
 class ForcePush(unittest.TestCase):
     def test_force_needs_an_explicit_lease(self):
         for cmd in ["git push -f", "git push --force origin x", "git push -fu origin x", "git push origin +x",
-                    "git push --force-with-lease", "git push --force-with-lease=x",
+                    "git push --force-with-lease", "git push --force-with-lease=x", "git push \\\n  -f origin x",
                     "git add x\ngit push --force origin x\ngh pr create --body \"$(cat <<'EOF'\nbody\nEOF\n)\""]:
             self.assertIn("--force-with-lease=<branch>:<old-head>", blocked(cmd) or "", cmd)
 

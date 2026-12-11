@@ -20,6 +20,14 @@ HUMAN_ONLY_FILES = ("AGENTS.md", "CLAUDE.md", "LICENSE")
 def human_only(paths):
     return [p for p in paths if p in HUMAN_ONLY_FILES or p.startswith(HUMAN_ONLY)]
 
+def without_repo_env(root):
+    """The environment minus the variables that tie git to one repo. Git exports GIT_DIR and friends to hooks
+    (in a linked worktree, for one); the tests build their own repos, and with those set, their git calls
+    would act on the repo being pushed instead."""
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], cwd=root, capture_output=True,
+                           text=True).stdout.split()
+    return {k: v for k, v in os.environ.items() if k not in local}
+
 def unit_tests(root, commit):
     """Run evals/routing's unit tests on the commit's own files, not the working tree. None when they pass."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -28,7 +36,7 @@ def unit_tests(root, commit):
             return "could not read the commit's files: " + archive.stderr.decode(errors="replace")
         subprocess.run(["tar", "-x", "-C", tmp], input=archive.stdout, check=True)
         res = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "evals/routing"], cwd=tmp,
-                             capture_output=True, text=True)
+                             capture_output=True, text=True, env=without_repo_env(root))
         return None if res.returncode == 0 else res.stdout + res.stderr
 
 def pushed_commits(lines):
