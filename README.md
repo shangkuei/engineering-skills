@@ -26,7 +26,7 @@ The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/
 | Define and plan | `spec-driven-development`, `planning-and-task-breakdown`, `api-and-interface-design` |
 | Build | `incremental-implementation`, `test-driven-development`, `source-driven-development`, `frontend-ui-engineering`, `context-engineering` |
 | Verify | `debugging-and-error-recovery`, `browser-testing-with-devtools`, `accessibility-engineering`, `performance-optimization`, `security-and-hardening` |
-| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-review-and-merge-policy`, `constraint-driven-development` |
+| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-review-and-merge-policy`, `constraint-driven-development`, `enforce-rules-with-hooks` |
 | Operate | `ci-cd-and-automation`, `observability-and-instrumentation`, `shipping-and-launch`, `deprecation-and-migration`, `documentation-and-adrs` |
 | Meta | `using-agent-skills` (maps tasks to skills), `skill-port` (assesses an upstream skill for adoption) |
 

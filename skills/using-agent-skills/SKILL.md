@@ -20,6 +20,7 @@ Task arrives
     ├── Have a rough concept, need variants? → idea-refine
     ├── New project/feature/change? ──→ spec-driven-development
     ├── No quality bar written down? ──→ constraint-driven-development
+    ├── Rules agents skip? Make hooks ──→ enforce-rules-with-hooks
     ├── Have a spec, need tasks? ──────→ planning-and-task-breakdown
     ├── Implementing code? ────────────→ incremental-implementation
     │   ├── UI work? ─────────────────→ frontend-ui-engineering
@@ -206,6 +207,7 @@ Not every task needs every skill. A bug fix might only need: `debugging-and-erro
 | Ship | git-workflow-and-versioning | Atomic commits, clean history |
 | Ship | prepare-pr | PR body with before-and-after evidence and merge risk |
 | Ship | pr-review-and-merge-policy | Repo rules for how agents raise, review, and merge PRs, backed by branch protection |
+| Ship | enforce-rules-with-hooks | Move workflow rules from AGENTS.md and memory into git hooks and agent hooks |
 | Ship | ci-cd-and-automation | Automated quality gates on every change |
 | Ship | deprecation-and-migration | Remove old systems and migrate users safely |
 | Ship | documentation-and-adrs | Document the why, not just the what |
