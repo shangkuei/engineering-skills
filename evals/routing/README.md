@@ -73,3 +73,13 @@ Checks the trigger of the new `pr-review-and-merge-policy` skill. The first four
 | 2026-12-10 | Same head, skills alone, 2 runs, Sonnet | 16/16. All four neighbour prompts went to their own skills (`prepare-pr`, `code-review-and-quality`, `git-workflow-and-versioning`, `constraint-driven-development`). |
 
 The "merge without me when the review is clean" and "define a review process" prompts hit on one pass and missed on the other, so they are the unstable ones.
+
+## enforce-rules-with-hooks.json
+
+Checks the trigger of the new `enforce-rules-with-hooks` skill. The first four prompts should route to it; the last four are neighbours that must not (a code-content correction for `constraint-driven-development`, a PR policy, a `CLAUDE.md` edit, and a CI workflow).
+
+| Date | Descriptions | Result |
+| --- | --- | --- |
+| 2026-12-11 | `routing_diff.py`, base `55febfe` vs head `267e6ed`, 2 runs, Sonnet | Base 8/16, head 16/16 (+8, no regressions). All four positive prompts went from `Bash` with no skill to `enforce-rules-with-hooks` on both runs. |
+
+`repeated-correction.json` on the same two revisions, 2 runs, Sonnet: base 10/12, head 12/12. No prompt routed to `enforce-rules-with-hooks`; the "stop using `any`" prompt went to `constraint-driven-development` on both head runs (base: `Bash` twice).
