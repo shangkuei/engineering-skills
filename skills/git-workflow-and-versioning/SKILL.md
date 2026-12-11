@@ -80,10 +80,12 @@ update auth.ts
 
 **Format:**
 ```
-<type>: <short description>
+<type>(<scope>): <short description>
 
 <optional body explaining why, not what>
 ```
+
+The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reject expired refresh tokens` are both valid.
 
 **Types:**
 - `feat` — New feature
@@ -92,6 +94,16 @@ update auth.ts
 - `test` — Adding or updating tests
 - `docs` — Documentation only
 - `chore` — Tooling, dependencies, config
+- `perf`, `build`, `ci`, `style`, `revert` — Performance, build system, CI config, formatting only, and reverting an earlier commit
+
+**The repo's rule wins, and a rule needs writing down.** Use the format the repo's `AGENTS.md` (or `CONTRIBUTING.md`, or a `commit-msg` hook) sets. If it sets none, use this one for every commit, not only when it comes to mind, and tell the user the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
+
+**Squash merges: the PR is the commit.** When the repo squash-merges, the PR title becomes the commit subject on the main branch, so:
+
+- Write the PR title in the commit format, as you would a commit subject.
+- When you merge, set the squash commit's title and body yourself. The title is the PR title followed by ` (#<n>)`, as GitHub's own default has it. The body is one paragraph saying what changed and why, usually the first paragraph of the PR's Summary. With the GitHub API: `-f commit_title=... -f commit_message=...` on the merge call; with `gh pr merge --squash`: `--subject` and `--body`.
+- Don't leave them to the host's defaults. GitHub's give a one-commit PR that commit's subject instead of the PR title, and a body that lists every commit on the branch, so the history depends on how many commits the branch had.
+- Follow the repo's rules on trailers (`Co-Authored-By`, session links, issue keys) in that body too, including a rule that forbids them.
 
 ### 4. Keep Concerns Separate
 
@@ -333,6 +345,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 
 - Large uncommitted changes accumulating
 - Commit messages like "fix", "update", "misc"
+- Commit subjects or PR titles in a different format from the rest of the history, or a squash merge that keeps the host's default title and body
 - Formatting changes mixed with behavior changes
 - No `.gitignore` in the project
 - Committing `node_modules/`, `.env`, or build artifacts
@@ -347,11 +360,16 @@ Write the entry in the same change that makes the change, while the impact is fr
 For every commit:
 
 - [ ] Commit does one logical thing
-- [ ] Message explains the why, follows type conventions
+- [ ] Message explains the why, follows the repo's written format (or `<type>(<scope>): <description>` when it has none)
 - [ ] Tests pass before committing
 - [ ] No secrets in the diff
 - [ ] No formatting-only changes mixed with behavior changes
 - [ ] `.gitignore` covers standard exclusions
+
+For every squash merge:
+
+- [ ] The PR title follows the commit format
+- [ ] The merge sets the commit title (the PR title) and a one-paragraph body, with the repo's trailer rule applied
 
 For every release (anything with consumers):
 

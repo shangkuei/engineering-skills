@@ -7,7 +7,8 @@ The sections follow the order a reviewer reads in and match what `prepare-pr` dr
 ```markdown
 ## Summary
 
-<!-- What changed and why, in the project's terms. -->
+<!-- What changed and why, in the project's terms. Open with one paragraph that
+     can stand alone: the merge uses it as the squash commit's body. -->
 
 ## Linked issues
 

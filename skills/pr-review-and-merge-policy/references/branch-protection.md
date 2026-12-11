@@ -53,12 +53,15 @@ Leave the bypass list empty for agent identities. With one human maintainer, add
 "bypass_actors": [ { "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request" } ]
 ```
 
-Set the merge options to match the policy. The default is squash only, with branches deleted after merge:
+Set the merge options to match the policy. The default is squash only, with branches deleted after merge, and the squash commit's default title set to the PR title:
 
 ```bash
 gh api -X PATCH repos/{owner}/{repo} -F allow_squash_merge=true -F allow_merge_commit=false \
-  -F allow_rebase_merge=false -F delete_branch_on_merge=true
+  -F allow_rebase_merge=false -F delete_branch_on_merge=true \
+  -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=BLANK
 ```
+
+GitHub's own defaults (`COMMIT_OR_PR_TITLE`, `COMMIT_MESSAGES`) give a one-commit PR that commit's subject instead of the PR title, and fill the body with every commit on the branch. `PR_TITLE` and `BLANK` only set what a merge starts from when it doesn't name a title and body, such as a merge in the web UI; the policy still has the merging agent pass both (below), and a human merging in the UI writes the summary paragraph into the empty body.
 
  Keep required checks as code where the repo already does (for example `.github/settings.yml` with the Settings app); when a required check is persistently broken, change the list in a PR rather than bypassing it for one merge.
 
@@ -69,7 +72,7 @@ Check the current API fields before applying, since rulesets gain options: <http
 - **Authoring agents:** each opens PRs from its own App or bot identity with `Contents: write` and `Pull requests: write`, never the maintainer's token, and never the admin or maintain role.
 - **Reviewing agent:** a GitHub App or fine-grained token with `Pull requests: write` and `Contents: read`. Without `Contents: write` it cannot merge, so a review cannot become a merge. `Pull requests: write` still lets it approve, so it is told to post comment reviews only, with the verdict in the body, and a catch-all CODEOWNERS entry for the human keeps a stray approval from counting. Keep it off request-changes reviews too: GitHub keeps one blocking until that reviewer approves or someone with write access dismisses it, so a fixed PR would stay stuck. If a reviewer you don't control does request changes, dismiss that review only after checking each finding is fixed on the new head, and say so in the PR. Check the agent's shell too: an already signed-in `gh` gives it another route to write access.
 - **Merging agent** (Q1 a, b, or d): its own bot or App identity, distinct from any approver, subject to the same ruleset.
-- **Merge with the checked SHA.** Pass the head SHA the gates were checked on: the SHA the review covered, or after a clean rebase (see [review-loop.md](review-loop.md)) the new head. `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f sha=<head-sha> -f merge_method=squash`. If the branch moved, GitHub answers `409` and nothing merges. Don't just swap in the new SHA and retry: review the new commits, or show the move was a clean rebase and check the gates again on the new head, then merge with that SHA.
+- **Merge with the checked SHA.** Pass the head SHA the gates were checked on: the SHA the review covered, or after a clean rebase (see [review-loop.md](review-loop.md)) the new head. `gh api -X PUT repos/{owner}/{repo}/pulls/{n}/merge -f sha=<head-sha> -f merge_method=squash -f commit_title="<PR title> (#{n})" -f commit_message="<summary paragraph>"`. The title and body follow the policy's commit format, so the squash commit doesn't depend on the repository defaults. If the branch moved, GitHub answers `409` and nothing merges. Don't just swap in the new SHA and retry: review the new commits, or show the move was a clean rebase and check the gates again on the new head, then merge with that SHA.
 - To test it, approve a PR in a sandbox repo, push a new commit, and merge with the old SHA. Expect a refusal.
 
 ## Merge queue or not
@@ -82,7 +85,7 @@ A merge queue tests each PR against the base plus the PRs ahead of it, then merg
 - Set the queue's `merge_method` to the policy's method (`SQUASH` by default), so it matches `allowed_merge_methods` and the repository merge options.
 - Don't run a merge queue and a label-driven auto-merge workflow together; direct merge calls fail once the queue is required.
 
-Below that volume, an agent merges directly once every gate holds, pinned to the head the gates were checked on: `gh pr merge <n> --squash --match-head-commit <head-sha>`, or the API call above. Both use squash, the default; change the method only if the policy names another. Don't use native auto-merge (`--auto`) for an agent merge under Q1 (a): it takes no expected head, and a push from an account with write access doesn't cancel it, so it can merge commits the PR reviewer never saw. Native auto-merge is fine only where the ruleset itself requires a fresh approval or a reviewer-verdict check on every new head (Q1 b or c).
+Below that volume, an agent merges directly once every gate holds, pinned to the head the gates were checked on: `gh pr merge <n> --squash --match-head-commit <head-sha> --subject "<PR title> (#<n>)" --body "<summary paragraph>"`, or the API call above. Both use squash, the default; change the method only if the policy names another. Don't use native auto-merge (`--auto`) for an agent merge under Q1 (a): it takes no expected head, and a push from an account with write access doesn't cancel it, so it can merge commits the PR reviewer never saw. Native auto-merge is fine only where the ruleset itself requires a fresh approval or a reviewer-verdict check on every new head (Q1 b or c).
 
 ## GitLab
 
