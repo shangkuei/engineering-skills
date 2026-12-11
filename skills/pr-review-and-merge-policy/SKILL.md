@@ -36,7 +36,7 @@ Never ask what you can read:
 | Existing rules | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `.cursor/rules`, `.github/copilot-instructions.md` |
 | PR template | `.github/pull_request_template.md`, `.github/PULL_REQUEST_TEMPLATE/`, `.gitlab/merge_request_templates/` |
 | Ownership | `CODEOWNERS` in the root, `.github/`, or `docs/` |
-| Commit format | `git log --format=%s -30 origin/<default>`; a `commit-msg` hook, commitlint config, or PR-title check; on GitHub, the squash defaults (`gh api repos/{owner}/{repo} --jq '{squash_merge_commit_title, squash_merge_commit_message}'`) |
+| Commit format | `git log --format=%s -30 origin/<default>`; a `commit-msg` hook, commitlint config, or PR-title check; on GitHub, the squash defaults (`gh api repos/{owner}/{repo} --jq '{squash_merge_commit_title, squash_merge_commit_message}'`; `null` means the token lacks admin rights to see them) |
 | Checks | `.github/workflows/`, `.gitlab-ci.yml`, git hooks, `CONSTRAINTS.md`; the check names from a recent run; whether CI also runs on pushes to the default branch |
 | Protection | GitHub: `gh api repos/{owner}/{repo}/rulesets`, `.../branches/{branch}/protection` |
 | Team | `git shortlog -sn` for how many humans review; whether agents push as their own account or the maintainer's |
@@ -104,11 +104,11 @@ counts them pushes agents to cut exactly the parts a reviewer needs.
 
 Stop at five. The merge method defaults to squash: one reviewed PR becomes one commit on the default branch, which a revert undoes in one step. Use another method only when the human asks for it, not because history shows merge commits. Branch naming can be read from history; with none, use `<type>/<topic>`. Set the repository's merge options to match in Step 7: allow only the chosen method (squash by default), and delete the branch automatically after merge.
 
-The commit format is not a sixth question either. Use the one the repo's written rules (or a `commit-msg` hook) already set. With none, use conventional commits, `type(scope): description`, with the types in `git-workflow-and-versioning` and the scope optional. If recent history consistently follows some other unwritten format, name it in the Step 1 report and let the user pick which one to write down. Either way, write the format into the policy as a rule, with the type list; don't leave it to the commit skill. A skill's format is an example, which some sessions follow and some don't, so the history mixes `feat(api): ...` with `Add ...`. Under squash merges the format covers three things, since the PR becomes the commit:
+The commit format has a default too. Use the one the repo's written rules (or a `commit-msg` hook) already set. With none, use conventional commits, `type(scope): description`, with the types in `git-workflow-and-versioning` and the scope optional. Only when recent history consistently follows some other unwritten format, name it in the Step 1 report and let the user pick which one to write down. Either way, write the format into the policy as a rule, with the type list; don't leave it to the commit skill. A skill's format is an example, which some sessions follow and some don't, so the history mixes `feat(api): ...` with `Add ...`. Under squash merges the format covers three things, since the PR becomes the commit:
 
 - **Commit subjects** on the branch.
 - **The PR title**, which becomes the squash commit's subject.
-- **The squash commit itself.** The merge sets its title (the PR title) and its body (a one-paragraph summary of what changed and why, usually the first paragraph of the PR's Summary) explicitly. Left to GitHub's defaults, a one-commit PR lands with that commit's subject instead of the PR title, and the body becomes a bullet list of every commit on the branch, so the history looks different depending on who merged and how.
+- **The squash commit itself.** The merge sets its title (the PR title followed by ` (#<n>)`) and its body (a one-paragraph summary of what changed and why, usually the first paragraph of the PR's Summary) explicitly. Left to GitHub's defaults, a one-commit PR lands with that commit's subject instead of the PR title, and the body becomes a bullet list of every commit on the branch, so the history looks different depending on who merged and how.
 
 Keep any trailer rule the repo already has, including a rule against one (such as no session links or `Co-Authored-By` lines); the summary body doesn't change it.
 
@@ -165,7 +165,7 @@ These settings change who can merge for everyone. Show the user the exact comman
 
 ### Step 8: Enforce the local half with hooks
 
-The commit format is the first rule to move out of prose. Offer a `commit-msg` hook for branch commits (`enforce-rules-with-hooks` has the recipe) and the same check in CI on the PR title, since the title becomes the squash commit's subject. Run that CI check on the `edited` event too, because renaming the PR changes the next commit. A hook can't see the body the merge call passes, so the squash body rule stays prose.
+The commit format is the first rule to move out of prose. Offer a `commit-msg` hook for branch commits (`enforce-rules-with-hooks` has the recipe) and the same check in CI on the PR title, since the title becomes the squash commit's subject. Run that CI check on the `edited` event too, because renaming the PR changes the next commit. A git hook can't see the merge call; an agent `PreToolUse` hook can refuse a merge call that doesn't pass a title and body. What the summary paragraph says stays prose.
 
 The host only sees what is pushed. Rules about what happens before the push, such as "full local CI once before push" or "no push while a review round has open Fix items", can be enforced where the agent runs. For Claude Code, a `PreToolUse` hook on `Bash` in `.claude/settings.json` can refuse a `git push` unless the local CI passed on the current `HEAD` (for example, a script that records the passing SHA and a hook that compares it), and refuse `--force` or `--no-verify` on a branch under review. Offer this for any rule the policy can't get from host settings, and prefer it to a CI job for checks about the local loop. Other harnesses have their own hook points; where none exists, the rule stays prose and goes on the gap list.
 

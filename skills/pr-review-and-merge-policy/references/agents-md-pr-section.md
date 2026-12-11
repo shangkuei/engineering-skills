@@ -79,7 +79,7 @@ Fix red checks forward: a new commit on the same branch, with the PR back in dra
 
 Merge method: [squash, the default; another method only if the human asked for it]. Delete the branch after merge.
 
-[Squash] The merge sets the squash commit's title and body; don't leave them to the host's defaults. The title is the PR title, in the commit format. The body is one paragraph that says what changed and why, usually the first paragraph of the PR's Summary, not the list of branch commits. [Trailers: the repo's rule, e.g. "No session links or other trailers in the body."] On GitHub: `gh api -X PUT repos/[owner]/[repo]/pulls/<n>/merge -f sha=<head-sha> -f merge_method=squash -f commit_title="<PR title> (#<n>)" -f commit_message="<summary paragraph>"`.
+[Squash, no merge queue] The merge sets the squash commit's title and body; don't leave them to the host's defaults. The title is the PR title followed by ` (#<n>)`. The body is one paragraph that says what changed and why, usually the first paragraph of the PR's Summary, not the list of branch commits. [Trailers: the repo's rule, e.g. "No session links or other trailers in the body."] On GitHub, write the paragraph to a file and pass it with `-F commit_message=@<file>`, since Markdown backticks inside a double-quoted shell argument run as commands: `gh api -X PUT repos/[owner]/[repo]/pulls/<n>/merge -f sha=<head-sha> -f merge_method=squash -f commit_title='<PR title> (#<n>)' -F commit_message=@<file>`.
 ```
 
 For an existing `CLAUDE.md`, add only:
