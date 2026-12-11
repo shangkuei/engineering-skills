@@ -1,0 +1,56 @@
+# Re-runs the deterministic checks the local hooks run, where nobody can skip them.
+# The local hooks and scripts/agent_guard.py are fast feedback; this is the backstop.
+# The routing eval needs a signed-in Claude and stays local (.githooks/pre-push).
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Shared reference copies are identical
+        run: scripts/check-shared-refs.sh
+
+      - name: Unit tests (evals/routing, hooks, agent guard)
+        run: python3 -m unittest discover -s evals/routing -v
+
+      - name: Conventional commit subjects
+        # Squash merge makes the PR title the commit on main, so check it with the PR's commits.
+        # Values come in through env, never interpolated into the script.
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          status=0
+          check() {
+            if ! python3 .githooks/commit-msg "$1"; then status=1; fi
+          }
+          if [ "$EVENT" = "pull_request" ]; then
+            printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/title"
+            echo "PR title: $PR_TITLE"
+            check "$RUNNER_TEMP/title"
+          fi
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            for c in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+              git log -1 --format=%B "$c" > "$RUNNER_TEMP/msg"
+              echo "$(git log -1 --format='%h %s' "$c")"
+              check "$RUNNER_TEMP/msg"
+            done
+          else
+            git log -1 --format=%B "$HEAD_SHA" > "$RUNNER_TEMP/msg"
+            check "$RUNNER_TEMP/msg"
+          fi
+          exit "$status"
