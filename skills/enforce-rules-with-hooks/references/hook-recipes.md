@@ -14,8 +14,8 @@ Both Claude Code and Codex pipe one JSON object to the hook on stdin.
 | `tool_name` | `Bash`, `Edit`, `Write`, `NotebookEdit`, MCP tools as `mcp__server__tool` | `Bash` for shell; `apply_patch` for file edits (a matcher of `Edit` or `Write` also hits it) |
 | Shell command | `tool_input.command` | `tool_input.command` |
 | Edited file | `tool_input.file_path` | Inside the patch in `tool_input.command`, on `*** Add File:`, `*** Update File:`, `*** Delete File:`, and `*** Move to:` lines |
-| Repo root | `$CLAUDE_PROJECT_DIR` | Not set; use `git rev-parse --show-toplevel` from the session's working directory |
-| Second stop | `stop_hook_active: true` | Check the docs for your version; guard with your own marker if there is none |
+| Working directory | `cwd` on stdin; the project root is `$CLAUDE_PROJECT_DIR` | `cwd` on stdin; no root variable, so use `git rev-parse --show-toplevel` from `cwd`. Patch paths are relative to `cwd` |
+| Second stop | `stop_hook_active: true` | `stop_hook_active: true` |
 
 Sources: the [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) and the [Codex hooks page](https://learn.chatgpt.com/docs/hooks), both read 2026-12-11. Re-check the Codex column against the docs for the installed version.
 
@@ -38,10 +38,65 @@ import json, os, re, shlex, subprocess, sys
 PROTECTED_DIRS = ("scripts/", ".githooks/", ".github/", ".claude/", ".codex/")
 PROTECTED_FILES = ("AGENTS.md", "CLAUDE.md")
 BYPASS_MARKERS = ("--no-veri", "hookspath", "--config-env", "git_config", "allow_protected")
+HOOKS_PATH = ".githooks"
 
-def repo_root():
+def repo_root(cwd):
     return os.environ.get("CLAUDE_PROJECT_DIR") or subprocess.run(
-        ["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True).stdout.strip() or os.getcwd()
+        ["git", "rev-parse", "--show-toplevel"], cwd=cwd, capture_output=True, text=True).stdout.strip() or cwd
+
+def git_calls(command):
+    """(subcommand, words) for each `git commit` or `git push` in the command, message values dropped."""
+    if "git" not in command:
+        return []
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()")
+    lexer.whitespace_split = True
+    try:
+        words = list(lexer)
+    except ValueError:   # unbalanced quotes, e.g. an apostrophe in a heredoc: fall back to plain words
+        words = command.split()
+    segments = [[]]
+    for w in words:   # split chained commands, so `git commit -m x && ls -n` is two commands
+        segments.append([]) if set(w) <= set(";&|()") else segments[-1].append(w)
+    calls = []
+    for seg in segments:
+        sub = next((w for w in seg if w in ("commit", "push")), None)
+        if "git" not in seg or not sub:
+            continue
+        kept, skip = [], False
+        for w in seg:   # drop -m/-F values: a message may mention --no-verify
+            if skip:
+                skip = False
+            elif sub == "commit" and re.fullmatch(r"-[a-zA-Z]*[mF]", w) or w in ("--message", "--file"):
+                kept.append(w); skip = True
+            elif not w.startswith(("--message=", "--file=")) and not re.match(r"-[a-zA-Z]*[mF].", w):
+                kept.append(w)
+        calls.append((sub, [w.lower() for w in kept]))
+    return calls
+
+def no_hook_bypass(calls):
+    for sub, words in calls:
+        # `git commit -n` (alone or in a cluster such as -nm) is --no-verify; `git push -n` is a dry run.
+        short_n = sub == "commit" and any(re.fullmatch(r"-[a-z]*n[a-z]*", w) for w in words)
+        if short_n or any(m in w for w in words for m in BYPASS_MARKERS):
+            return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, GIT_CONFIG_*, "
+                    "or ALLOW_PROTECTED). Fix what the hook reports instead.")
+
+def git_hooks_enabled(calls, root):
+    if not calls:
+        return None
+    hooks_path = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=root,
+                                capture_output=True, text=True).stdout.strip()
+    if not hooks_path:   # not cloned, so a fresh clone runs no git hooks; ask, don't set it silently
+        return f"The repo's git hooks are off in this clone. Run `git config core.hooksPath {HOOKS_PATH}`, then retry."
+    if hooks_path != HOOKS_PATH:
+        return f"core.hooksPath is {hooks_path}, so the repo's git hooks don't run. Ask the user."
+
+def no_protected_edit(paths, cwd, root):
+    root = os.path.realpath(root)
+    for p in paths:   # Codex patch paths are relative to the session cwd; realpath handles /private on macOS
+        rel = os.path.relpath(os.path.realpath(os.path.join(cwd, p.strip())), root)
+        if rel in PROTECTED_FILES or rel.startswith(PROTECTED_DIRS):
+            return f"{rel} is a human-only path (see AGENTS.md). Ask the user before changing it."
 
 def edited_paths(tool_name, tool_input):
     if tool_name == "apply_patch":   # Codex: paths live in the patch text
@@ -50,37 +105,20 @@ def edited_paths(tool_name, tool_input):
     path = tool_input.get("file_path") or tool_input.get("notebook_path")
     return [path] if path else []
 
-def no_hook_bypass(command):
-    c = command.lower()
-    if "commit" not in c and "push" not in c:   # reading `git config core.hooksPath` is fine
-        return None
-    try:
-        words = shlex.split(c)
-    except ValueError:
-        words = c.split()
-    # `git commit -n` (alone or in a cluster such as -nm) is --no-verify; `git push -n` is a dry run.
-    short_n = "commit" in words and any(re.fullmatch(r"-[a-z]*n[a-z]*", w) for w in words)
-    if short_n or any(m in c for m in BYPASS_MARKERS):
-        return ("Don't skip git hooks (no --no-verify or -n, core.hooksPath override, GIT_CONFIG_*, "
-                "or ALLOW_PROTECTED). Fix what the hook reports instead.")
-
-def no_protected_edit(paths, root):
-    for p in paths:
-        rel = os.path.relpath(os.path.join(root, p.strip()), root)
-        if rel in PROTECTED_FILES or rel.startswith(PROTECTED_DIRS):
-            return f"{rel} is a human-only path (see AGENTS.md). Ask the user before changing it."
-
-def check(event, root):
+def check(event):
     if not isinstance(event, dict):
         raise ValueError("hook input is not a JSON object")
+    cwd = event.get("cwd") or os.getcwd()
+    root = repo_root(cwd)
     name, tool_input = event.get("tool_name") or "", event.get("tool_input") or {}
     if name == "Bash":
-        return no_hook_bypass(tool_input.get("command") or "")
-    return no_protected_edit(edited_paths(name, tool_input), root)
+        calls = git_calls(tool_input.get("command") or "")
+        return no_hook_bypass(calls) or git_hooks_enabled(calls, root)
+    return no_protected_edit(edited_paths(name, tool_input), cwd, root)
 
 def main():
     try:
-        error = check(json.load(sys.stdin), repo_root())
+        error = check(json.load(sys.stdin))
     except Exception as e:   # fail closed: exit 1 would let the tool call run
         error = f"hook: could not check this tool call ({e}); blocking to be safe."
     if error:
@@ -91,6 +129,8 @@ def main():
 if __name__ == "__main__":
     sys.exit(main())
 ```
+
+`git_hooks_enabled` covers the gap that `core.hooksPath` isn't cloned, so a fresh clone (a new cloud session, say) runs no git hooks. It blocks and names the command rather than changing git config behind the user's back, so the step shows up in the transcript. Drop it if the repo uses a hook manager that installs itself.
 
 ### Wiring
 
@@ -139,41 +179,35 @@ import json, subprocess, sys
 
 CHECK = ["make", "check"]   # the repo's fast check command
 
+def check(event):
+    if isinstance(event, dict) and event.get("stop_hook_active"):
+        return None   # already sent back once; let it stop and report
+    status = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True)
+    if status.returncode != 0:
+        raise RuntimeError("git status failed")
+    if not status.stdout.strip():
+        return None
+    res = subprocess.run(CHECK, capture_output=True, text=True)
+    if res.returncode != 0:
+        return (f"`{' '.join(CHECK)}` fails on your uncommitted changes. Fix it, or tell the user why not, "
+                f"before finishing.\n{res.stdout[-2000:]}{res.stderr[-2000:]}")
+
 def main():
     try:
         event = json.load(sys.stdin)
     except ValueError:
         event = {}
-    if isinstance(event, dict) and event.get("stop_hook_active"):
-        return 0   # already sent back once; let it stop and report
-    changed = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
-    if not changed:
-        return 0
-    res = subprocess.run(CHECK, capture_output=True, text=True)
-    if res.returncode != 0:
-        print(f"`{' '.join(CHECK)}` fails on your uncommitted changes. Fix it, or tell the user why not, "
-              f"before finishing.\n{res.stdout[-2000:]}{res.stderr[-2000:]}", file=sys.stderr)
+    try:
+        error = check(event)
+    except Exception as e:   # fail closed: exit 1 would let the agent stop unchecked
+        error = f"Could not run the checks ({e}). Run `{' '.join(CHECK)}` yourself before finishing."
+    if error:
+        print(error, file=sys.stderr)
         return 2
     return 0
 
 if __name__ == "__main__":
     sys.exit(main())
-```
-
-### Enable the git hooks from an agent hook
-
-`core.hooksPath` isn't cloned, so a fresh clone (a new cloud session, say) runs no git hooks. A `PreToolUse` check on `Bash` commands that commit or push closes the gap. It blocks and names the command rather than changing git config behind the user's back, so the step shows up in the transcript:
-
-```python
-hooks_path = subprocess.run(["git", "config", "--get", "core.hooksPath"], cwd=root,
-                            capture_output=True, text=True).stdout.strip()
-if not hooks_path:
-    print("The repo's git hooks are off in this clone. Run `git config core.hooksPath .githooks` "
-          "first, then retry.", file=sys.stderr)
-    sys.exit(2)
-if hooks_path != ".githooks":
-    print(f"core.hooksPath is {hooks_path}, so the repo's git hooks don't run. Ask the user.", file=sys.stderr)
-    sys.exit(2)
 ```
 
 ## Git hooks
@@ -274,10 +308,12 @@ python3 .githooks/commit-msg "$1"
 echo '{"tool_name":"Bash","tool_input":{"command":"git push --no-verify"}}' | python3 scripts/hooks/agent_guard.py; echo "exit $?"   # expect 2
 echo '{"tool_name":"Bash","tool_input":{"command":"git push"}}' | python3 scripts/hooks/agent_guard.py; echo "exit $?"               # expect 0
 echo '{"tool_name":"Bash","tool_input":{"command":"git commit -nm wip"}}' | python3 scripts/hooks/agent_guard.py; echo "exit $?"     # expect 2
+echo '{"tool_name":"Bash","tool_input":{"command":"git commit -m \\"docs: explain --no-verify\\""}}' | python3 scripts/hooks/agent_guard.py; echo "exit $?"   # expect 0
 echo 'not json' | python3 scripts/hooks/agent_guard.py; echo "exit $?"                                                                # expect 2
 
 # commit-msg: replay a real bad subject from history.
 git log --format=%s | grep -vE '^(feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert|Merge |Revert )' | head -1 > /tmp/msg
+test -s /tmp/msg || echo "no bad subject in history; write one by hand"
 python3 .githooks/commit-msg /tmp/msg; echo "exit $?"   # expect non-zero, with the fix named
 ```
 

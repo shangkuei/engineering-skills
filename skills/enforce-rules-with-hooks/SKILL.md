@@ -84,6 +84,8 @@ Detect the manager before writing anything (Step 1 listed where to look), and ad
 
 Agent hooks go in the project's committed settings so every session gets them: `.claude/settings.json` for Claude Code, `.codex/hooks.json` for Codex. Wire both to the same script. Templates for each are in [references/hook-recipes.md](references/hook-recipes.md).
 
+**Install order.** The hooks protect their own files and the instruction files (Step 5), so once they are on, the agent can no longer change those paths. Write and prove the hooks (Steps 5 and 6), shrink the prose (Step 7), and only then switch them on: wire the agent hooks and set `core.hooksPath` last. Hand the commit of the protected files to the user, who commits them with the human escape hatch the hooks allow.
+
 ### Step 5: Write each hook to this contract
 
 - **One rule, one check.** A script per rule, or one script with a function per rule, so a rule can be dropped without touching the others. Put scripts in the repo (`scripts/hooks/`, `.githooks/`), not inline in JSON.
@@ -91,9 +93,9 @@ Agent hooks go in the project's committed settings so every session gets them: `
 - **Block or warn, chosen on purpose.** Block when false positives are near zero and the cost of the violation is real. Warn when the check is a heuristic: a git hook prints and exits 0, but an agent hook's plain output on exit 0 never reaches the model, so warn an agent through the harness's JSON output or `PostToolUse` feedback (see the recipes). Record which in the rules table (Step 7).
 - **Fail closed on blocking rules.** If the check cannot run (no merge base, a missing tool, unreadable input), say so and block; an error must never read as a pass. Agent hooks need care here: any exit code other than 0 or 2 lets the tool call run, so catch every exception and exit 2. For a warning, say it could not run and continue.
 - **Protect the hooks themselves.** Put the hook scripts and their wiring (`.githooks/`, the scripts folder, `.claude/`, `.codex/`, the hook manager's config) on the protected-path list, or an agent blocked by a hook can edit the hook.
-- **Match classes, not spellings.** Git flags take abbreviations (`--no-verify` is also `--no-v`), config keys ignore case, and the same bypass has several routes (`-c core.hooksPath=`, `GIT_CONFIG_*`, `--config-env`). Match the class case-insensitively and test each spelling.
+- **Match classes, not spellings.** Git flags take abbreviations (`--no-verify` is also `--no-veri`, and `-n` on a commit), config keys ignore case, and the same bypass has several routes (`-c core.hooksPath=`, `GIT_CONFIG_*`, `--config-env`). Match the class case-insensitively and test each spelling.
 - **Stay fast.** `pre-commit` and `PreToolUse` run on every commit or tool call: keep them under a second or two. Slow checks go to `pre-push` or CI.
-- **Agent hook exit codes.** In both Claude Code and Codex, exit 2 with the reason on stderr blocks a `PreToolUse` call and, on `Stop`, makes the agent continue with the reason as its next instruction. On `PostToolUse` the tool already ran, so exit 2 only reports. A `Stop` hook must let the agent stop once it has already been sent back (Claude Code sets `stop_hook_active`), or it loops.
+- **Agent hook exit codes.** In both Claude Code and Codex, exit 2 with the reason on stderr blocks a `PreToolUse` call and, on `Stop`, makes the agent continue with the reason as its next instruction. On `PostToolUse` the tool already ran, so exit 2 only reports. A `Stop` hook must let the agent stop once it has already been sent back (both set `stop_hook_active`), or it loops.
 - **Say what it is.** A hook is a guard against habit and forgetting, not a security boundary. Anyone can delete it or pass a flag around it. Write that in the script's header, and block whole classes of bypass you know about without chasing deliberate ones.
 
 ### Step 6: Prove each hook
