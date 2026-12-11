@@ -360,7 +360,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 For every commit:
 
 - [ ] Commit does one logical thing
-- [ ] Message explains the why, follows the repo's written format (with none, the format most recent subjects use, else `<type>(<scope>): <description>`)
+- [ ] Message explains the why, follows the repo's written format (with none, the format most recent subjects use, else conventional commits as above, with the scope and `!` optional)
 - [ ] Tests pass before committing
 - [ ] No secrets in the diff
 - [ ] No formatting-only changes mixed with behavior changes
