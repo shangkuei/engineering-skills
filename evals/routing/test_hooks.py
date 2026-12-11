@@ -123,7 +123,13 @@ class HookBypass(unittest.TestCase):
                     "git push origin a#b --no-verify", "git commit --no-verif -m x",
                     "git --git-dir /r/.git --work-tree /r commit --no-verify -m x",
                     "git --namespace n --git-dir=/r/.git push --no-verify", "git --shallow-file x commit --no-verify -m x", "git -c include.path=/x.cfg commit -m x",
-                    "git -c includeIf.gitdir:/r/.path=/x.cfg push", "git commit --all --no-verify"]:
+                    "git -c includeIf.gitdir:/r/.path=/x.cfg push",
+                    "if git push --no-verify origin x; then echo ok; fi", "while git commit -n -m x; do :; done",
+                    "! git push --no-verify", "{ git push --no-verify; }", "if GIT_CONFIG_GLOBAL=/x git push; then :; fi",
+                    "git config --replace-all core.hooksPath /dev/null && git commit -m x",
+                    "git config core.hooksPath /x", "git config --unset core.hooksPath", "git config unset core.hooksPath",
+                    "git config --global core.hooksPath /x", "git config set core.hooksPath /x",
+                    "git config include.path /x.cfg", "git -C /r config core.hooksPath /x", "git commit --all --no-verify"]:
             self.assertIn("Don't", blocked(cmd) or "", cmd)
 
     def test_ordinary_commands_pass(self):
@@ -137,7 +143,9 @@ class HookBypass(unittest.TestCase):
                     'git commit -m "line1\n--no-verify in body"', 'echo "unterminated', "echo git push --no-verify",
                     "GIT_CONFIG_NOSYSTEM=1 git status", "git commit -Skey -m x", "git commit -t -n -m x",
                     "git commit \\\n-m x", 'git commit -m "#12: x" # --no-verify', "git push origin a#b", "git --git-dir /r/.git status",
-                    "git commit -- --no-verify", "git commit -m x --end-of-options --no-verify",
+                    "git commit -- --no-verify", "git config --get core.hooksPath", "git config core.hooksPath",
+                    "git config --local core.hooksPath .githooks", "git config --unset user.name",
+                    "if git push origin x; then echo ok; fi", "git config user.email a@b", "git commit -m x --end-of-options --no-verify",
                     "git --git-dir /w/hookspath/.git commit -m x", "git -C /work/hookspath-demo commit -m x", "git commit --amend --no-edit --no-verbose",
                     "git commit -m 'it'\''s # not --no-verify'"]:
             self.assertIsNone(blocked(cmd), cmd)
@@ -145,7 +153,7 @@ class HookBypass(unittest.TestCase):
 class ForcePush(unittest.TestCase):
     def test_force_needs_an_explicit_lease(self):
         for cmd in ["git push -f", "git push --force origin x", "git push -fu origin x", "git push origin +x",
-                    "git push --force-with-lease", "git push --force-with-lease=x", "git push \\\n  -f origin x", "git push --force-w origin x", "git push --force-wi=x origin x",
+                    "git push --force-with-lease", "git push --force-with-lease=x", "git push \\\n  -f origin x", "git push --force-w origin x", "git push --mirror origin", "git push --mir origin", "git push --force-wi=x origin x",
                     "git --git-dir /r/.git push -f",
                     "git add x\ngit push --force origin x\ngh pr create --body \"$(cat <<'EOF'\nbody\nEOF\n)\""]:
             self.assertIn("--force-with-lease=<branch>:<old-head>", blocked(cmd) or "", cmd)

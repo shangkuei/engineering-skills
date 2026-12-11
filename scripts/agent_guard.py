@@ -17,7 +17,9 @@ import json, os, re, shlex, subprocess, sys
 HOOKS_PATH = ".githooks"
 # Environment variables that hand git extra config, such as core.hooksPath. GIT_CONFIG_NOSYSTEM only drops some.
 BYPASS_ENV = re.compile(r"GIT_CONFIG(_PARAMETERS|_COUNT|_GLOBAL|_SYSTEM|_KEY_\d+|_VALUE_\d+)?$")
-PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup")   # words that may come before git
+# Words that may come before git: wrappers, and shell keywords such as `if git push ...; then`.
+PREFIXES = ("sudo", "command", "env", "exec", "time", "nohup", "if", "then", "elif", "else", "while", "until",
+            "do", "!", "{")
 # Global options whose value may be the next word (git matches these exactly, with no abbreviations).
 GLOBAL_WITH_VALUE = ("-c", "-C", "--git-dir", "--work-tree", "--namespace", "--config-env", "--super-prefix",
                      "--attr-source", "--shallow-file")
@@ -86,8 +88,8 @@ def segments(command):
     return segs
 
 def env_bypass(seg):
-    for w in seg:   # leading assignments, also after `export` or `env`
-        if w in ("export", "env"):
+    for w in seg:   # leading assignments, also after `export`, `env` or a shell keyword
+        if w == "export" or w in PREFIXES:
             continue
         m = re.match(r"([A-Za-z_]\w*)=", w)
         if not m:
@@ -132,6 +134,8 @@ def git_call(seg):
         elif opt.startswith("--config-env"):
             globals_.append("--config-env")
         i += 1
+    if i < len(rest) and rest[i].lower() == "config":   # its words, for config_writes
+        return "config", globals_, [], rest[i + 1:]
     if i >= len(rest) or rest[i].lower() not in LONG:
         return None
     sub, opts, args, skip, words = rest[i].lower(), [], [], False, iter(rest[i + 1:])
@@ -155,10 +159,28 @@ def git_call(seg):
             args.append(w)
     return sub, globals_, opts, args
 
-def git_calls(command):
-    return [c for c in (git_call(seg) for seg in segments(command)) if c] if "git" in command else []
+def git_calls(command, subs=tuple(LONG)):
+    calls = (git_call(seg) for seg in segments(command)) if "git" in command else ()
+    return [c for c in calls if c and c[0] in subs]
+
+def config_writes(args):
+    """True when `git config` words change core.hooksPath (other than to .githooks) or add an include."""
+    words = [w for w in args if not w.startswith("-")]
+    if words[:1] in (["set"], ["unset"]):   # git 2.46+ subcommand form
+        words = words[1:]
+    key = words[0].lower() if words else ""
+    unsetting = any(w.startswith(("--unset", "--remove-section", "--rename-section", "--edit")) or w == "-e"
+                    for w in args) or args[:1] == ["unset"]
+    if key.startswith(("include.", "includeif.")):
+        return len(words) > 1 or unsetting
+    if "hookspath" in key or unsetting and "core" in key:
+        return unsetting or len(words) > 1 and words[1] != HOOKS_PATH
+    return False
 
 def no_hook_bypass(command):
+    if any(config_writes(args) for _, _, _, args in git_calls(command, ("config",))):
+        return (f"Don't change core.hooksPath (or add a config include) from an agent session; the only "
+                f"supported value is `git config core.hooksPath {HOOKS_PATH}`.")
     if any(env_bypass(seg) for seg in segments(command)):
         return "Don't set GIT_CONFIG_* on a git command; it can switch the repo's git hooks off."
     for sub, globals_, opts, _ in git_calls(command):
@@ -185,7 +207,8 @@ def force_push_with_lease(command):
     for sub, _, opts, args in git_calls(command):
         if sub != "push":
             continue
-        forced = "-f" in opts or "--force" in opts or any(a.startswith("+") for a in args)
+        forced = ("-f" in opts or "--force" in opts or "--mirror" in opts   # a mirror push force-updates refs
+                  or any(a.startswith("+") for a in args))
         bare_lease = any(o == "--force-with-lease" or o.startswith("--force-with-lease=") and ":" not in o
                          for o in opts)
         if forced or bare_lease:
