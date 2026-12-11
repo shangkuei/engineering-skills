@@ -8,22 +8,26 @@ import re, sys
 TYPES = ("feat", "fix", "docs", "chore", "refactor", "test", "perf", "build", "ci", "style", "revert")
 # Subjects git writes itself, and autosquash markers that a rebase folds away.
 GIT_WRITTEN = ("Merge ", "Revert \"", "fixup! ", "squash! ", "amend! ")
+# A PR title becomes the squash commit on main, so only GitHub's own revert title is exempt.
+TITLE_WRITTEN = ("Revert \"",)
 
 def subject(text):
     """The first line that isn't blank or a git comment."""
     return next((l.strip() for l in text.splitlines() if l.strip() and not l.startswith("#")), "")
 
-def check(text):
+def check(text, title=False):
     s = subject(text)
-    if s.startswith(GIT_WRITTEN):
+    if s.startswith(TITLE_WRITTEN if title else GIT_WRITTEN):
         return None
     if not re.match(rf"^({'|'.join(TYPES)})(\([\w./-]+\))?!?: \S", s):
         return (f"Commit subject must be a conventional commit, as in `fix: handle an empty cart` "
                 f"(types: {', '.join(TYPES)}). Got: `{s}`")
 
 def main(argv):
-    with open(argv[1], encoding="utf-8") as f:
-        error = check(f.read())
+    title = "--title" in argv   # used by CI for the PR title
+    path = [a for a in argv[1:] if a != "--title"][0]
+    with open(path, encoding="utf-8") as f:
+        error = check(f.read(), title)
     if error:
         print(error, file=sys.stderr)
         return 1

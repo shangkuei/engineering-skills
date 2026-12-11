@@ -43,6 +43,13 @@ class CommitMsg(unittest.TestCase):
                     "Merge branch 'main'", "fixup! feat: add x", 'Revert "feat: add x"']:
             self.assertIsNone(commit_msg.check(msg), msg)
 
+    def test_pr_titles_get_no_commit_exemptions(self):
+        # The title becomes the squash commit on main, so "Merge ..." or "fixup! ..." must not pass there.
+        for title in ["Merge branch 'x'", "fixup! feat: x", "WIP stuff"]:
+            self.assertIn("conventional commit", commit_msg.check(title, title=True), title)
+        self.assertIsNone(commit_msg.check('Revert "feat: x"', title=True))
+        self.assertIsNone(commit_msg.check("feat: x", title=True))
+
     def test_other_subjects_fail_and_name_the_fix(self):
         for msg in ["updated stuff", "Feat: x", "feat:x", "feature: x", "", "# only a comment"]:
             self.assertIn("conventional commit", commit_msg.check(msg), msg)

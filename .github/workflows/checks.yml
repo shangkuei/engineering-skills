@@ -5,19 +5,26 @@ name: checks
 
 on:
   pull_request:
+    # edited: a renamed PR title is the next squash commit, so check it again.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Shared reference copies are identical
         run: scripts/check-shared-refs.sh
@@ -41,7 +48,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/title"
             echo "PR title: $PR_TITLE"
-            check "$RUNNER_TEMP/title"
+            if ! python3 .githooks/commit-msg --title "$RUNNER_TEMP/title"; then status=1; fi
           fi
           if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
             for c in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do

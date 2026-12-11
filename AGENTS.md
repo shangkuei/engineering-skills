@@ -28,7 +28,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 
 ## Enforced rules
 
-These rules are checked by hooks, and the ones marked CI again by `.github/workflows/checks.yml`, which nobody can skip. Follow the hook's message; don't route around it. If a hook blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
+These rules are checked by hooks, and the ones marked CI again by `.github/workflows/checks.yml`. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
@@ -153,7 +153,7 @@ A PR merges only when all of these are true on its head commit:
 - [ ] The branch contains the `main` tip: `git fetch origin && git merge-base --is-ancestor origin/main origin/<branch>`, with `origin/<branch>` at the PR's head SHA.
 - [ ] No review thread is unresolved, and no review requests changes.
 - [ ] The local checks passed on this commit.
-- [ ] The `checks` CI job passed on this commit.
+- [ ] The `checks` CI job passed (not pending) on this head.
 - [ ] Not a draft, and the title has no WIP or DO NOT MERGE marker.
 - [ ] A change to `AGENTS.md` or `CLAUDE.md` had its instruction-file review run after the last change to either file, a clean rebase not counting as a change, and it came back clean or every finding was classified in the local rounds.
 - [ ] A change to a human-only path has the maintainer's approval in this conversation or on the PR.
@@ -166,4 +166,4 @@ Human-only paths: `.githooks/`, `scripts/`, `.claude/`, `.codex/`, `.agents/`, `
 
 Fix forward: a new commit on the same branch, with the PR back in draft until the fix is pushed and the raise checklist holds again on the new head. Don't amend pushed commits or force-push a branch under review, except to rebase onto `main`, and note the rebase in a PR comment. Never skip, disable, or bypass a check to get green.
 
-Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. CI covers only the deterministic checks; the routing eval needs a signed-in Claude and runs only in the local pre-push hook, so a routing regression on `main` is caught locally or not at all. Prompt rebasing relies on the agent noticing that `main` moved; the "contains the `main` tip" gate is the backstop. A review carried over a clean rebase never saw the PR combined with what landed on `main`, and only CI's deterministic checks and the local checks guard against a semantic conflict there; that risk is accepted. The same holds for the instruction-file review: when `main` changed `AGENTS.md` or `CLAUDE.md` under a clean rebase, nothing re-checks the two rule edits against each other.
+Gaps the host can't enforce: agents push as the maintainer's account, so GitHub can't tell an agent's merge from the maintainer's, and the human-only paths rely on this file. The local rounds and the local checks are visible only through the PR body. CI covers only the deterministic checks, and it gates a merge only while `checks` is a required status check; the routing eval needs a signed-in Claude and runs only in the local pre-push hook, so a routing regression on `main` is caught locally or not at all. Prompt rebasing relies on the agent noticing that `main` moved; the "contains the `main` tip" gate is the backstop. A review carried over a clean rebase never saw the PR combined with what landed on `main`, and only CI's deterministic checks and the local checks guard against a semantic conflict there; that risk is accepted. The same holds for the instruction-file review: when `main` changed `AGENTS.md` or `CLAUDE.md` under a clean rebase, nothing re-checks the two rule edits against each other.
