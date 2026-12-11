@@ -14,20 +14,20 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | `docs/licenses/` | License texts of upstream sources other than the baseline, which is in `LICENSE`. |
 | `evals/routing/` | Routing eval: which skill `claude -p` picks first for each prompt. `routing_diff.py` compares two revisions for the skills whose trigger changed. |
 | `.githooks/` | Git hooks: `commit-msg`, `pre-commit`, and `pre-push` (see Enforced rules). Enable once per clone with `git config core.hooksPath .githooks`. |
-| `scripts/agent_guard.py` | Agent `PreToolUse` hook for shell commands, wired for Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`), and Antigravity (`.agents/hooks.json`). Codex runs it only after you trust it with `/hooks`. |
+| `scripts/agent_guard.py` | Agent `PreToolUse` hook for shell commands, wired for Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`), and Antigravity (`.agents/hooks.json`). Codex runs it only after the maintainer trusts it with `/hooks` in that clone; until then a Codex session has no agent guard. |
 | `scripts/check-shared-refs.sh` | Fails when the copies of a shared reference differ. |
 
 ## Editing skills
 
 - **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `ship`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
 - **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The pre-push hook checks this (see Enforced rules).
-- **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched as git parses them, ignoring case. A new spelling of one of those classes, or a legitimate command it blocks, is a bug in the guard: stop and tell the maintainer. The fix goes in its own PR (a human-only path), with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
+- **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched as git parses them, ignoring case. A new spelling of one of those classes, or a legitimate command it blocks, is a bug in the guard (see Enforced rules); its fix comes with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
 - **Keep each skill self-contained.** A skill must work when it is installed alone, which is why shared references are copied, not linked. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
 - When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
 
 ## Enforced rules
 
-These rules are checked by hooks, so the hook's message is the authority. Don't route around one. If it blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR.
+These rules are checked by hooks. Follow the hook's message; don't route around it. If a hook blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
