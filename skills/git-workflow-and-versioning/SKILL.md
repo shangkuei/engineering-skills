@@ -96,7 +96,7 @@ The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reje
 - `chore` — Tooling, dependencies, config
 - `perf`, `build`, `ci`, `style`, `revert` — Performance, build system, CI config, code style or formatting only, and reverting an earlier commit
 
-**The repo's rule wins, and a rule needs writing down.** Use the format the repo's rules set: `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, a `commit-msg` hook, commitlint config, or a PR-title CI check. If none sets one, check recent history (`git log --format=%s -30`): follow a format most of those subjects use, and use conventional commits (above) only when it shows none. Either way, tell the user once that the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
+**The repo's rule wins, and a rule needs writing down.** Use the format the repo's rules set: `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, a `commit-msg` hook, commitlint config, or a PR-title CI check. If none sets one, check recent history (`git log --format=%s -30`): follow a format most of those 30 subjects use, and use conventional commits (above) only when it shows none. Either way, tell the user once that the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
 
 **Squash merges: the PR is the commit.** When the repo squash-merges, the PR title becomes the commit subject on the main branch, so:
 
@@ -360,7 +360,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 For every commit:
 
 - [ ] Commit does one logical thing
-- [ ] Message explains the why, follows the repo's written format (or `<type>(<scope>): <description>` when it has none)
+- [ ] Message explains the why, follows the repo's written format (with none, the format most recent subjects use, else `<type>(<scope>): <description>`)
 - [ ] Tests pass before committing
 - [ ] No secrets in the diff
 - [ ] No formatting-only changes mixed with behavior changes

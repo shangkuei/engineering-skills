@@ -87,7 +87,7 @@ gh api -X PUT repos/[owner]/[repo]/pulls/<n>/merge -f sha=<head-sha> -f merge_me
   -f commit_title="$title (#<n>)" -F commit_message=@<file>
 ~~~
 
-[Squash, merge queue] Queued squash commits take the repository defaults: the PR title and an empty body. The PR title is the whole record, so it carries the change.
+[Squash, merge queue] Queued squash commits take the repository's squash defaults: [with `PR_TITLE` and `BLANK` set, the PR title and an empty body | the settings actually in place]. The PR title is the whole record, so it carries the change.
 ```
 
 For an existing `CLAUDE.md`, add only:
