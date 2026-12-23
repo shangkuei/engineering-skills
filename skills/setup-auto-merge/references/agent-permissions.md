@@ -1,0 +1,92 @@
+# Agent permissions for merge-pr
+
+For Step 5 of [setup-auto-merge](../SKILL.md). Replace `/Users/me` with the real home folder and `acme/billing` with the repository. Add one allow rule per repository.
+
+If these settings files are generated from another repository, make the change there.
+
+Write the full path the same way in the rule and in the command: these tools match text. Tell agents to run `merge-pr` alone, with literal arguments, not in a chain, a script, or with `$VARIABLES`.
+
+Tested on 2026-12-23 with Claude Code 2.1.357, codex-cli 0.180.0 and agy 1.6.3 on macOS, using a stand-in for `merge-pr`. Each statement says how it is known. Run Step 7 again after upgrading a tool.
+
+## Claude Code
+
+User settings, `~/.claude/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(/Users/me/.local/bin/merge-pr acme/billing *)"],
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Edit(~/.local/bin/merge-pr)",
+      "Edit(~/.config/merge-pr.json)"
+    ]
+  }
+}
+```
+
+- Tested: in the default mode, unattended, the allowed repository runs. Another repository doesn't, and neither does any without the rule. `gh pr merge` is denied.
+- Documented, not proven here: in auto mode, a narrow allow rule is applied before the classifier looks at the command. Broad rules, such as ones naming an interpreter, are dropped in auto mode, and `autoMode.classifyAllShell` suspends them all. Step 7 tells you whether the merge goes through on this machine.
+- **The Bash sandbox.** On macOS, `gh` can fail inside it with a TLS certificate error (seen here). Naming the command in `sandbox.excludedCommands` runs it outside the sandbox: `"/Users/me/.local/bin/merge-pr *"`. Don't have the agent declare domains for the command instead: the docs say that sends it back to the classifier even when an allow rule matches.
+- The `Edit` rules cover the file tools. Shell writes to those paths are stopped by the sandbox, or by nothing when it is off.
+
+## Codex
+
+`~/.codex/rules/merge-pr.rules`, then restart Codex:
+
+```python
+prefix_rule(
+    pattern = ["/Users/me/.local/bin/merge-pr", "acme/billing"],
+    decision = "allow",
+    match = ["/Users/me/.local/bin/merge-pr acme/billing 7 0123abc"],
+    not_match = ["/Users/me/.local/bin/merge-pr acme/other 7 0123abc"],
+)
+prefix_rule(
+    pattern = ["gh", "pr", "merge"],
+    decision = "forbidden",
+    justification = "Merge with merge-pr, which checks the rules first.",
+)
+prefix_rule(
+    pattern = ["gh", "api", ["-X", "--method"], "PUT"],
+    decision = "forbidden",
+    justification = "Merge with merge-pr, which checks the rules first.",
+)
+```
+
+Check it without running anything:
+
+```bash
+codex execpolicy check --rules ~/.codex/rules/merge-pr.rules /Users/me/.local/bin/merge-pr acme/billing 7 0123abc
+```
+
+- Tested with that command: any PR number in the repository is allowed, and nothing matches for another repository or for `merge-pr` without its full path.
+- Tested: a rule matches only a leading run of words. `gh pr -R acme/billing merge 7` gets past the first `forbidden` rule. The last rule also blocks other `gh api -X PUT` calls; leave it out if agents need them.
+- Documented: an allowed command runs outside the sandbox without a prompt. The strictest matching rule wins, so a `prompt` or `forbidden` rule elsewhere that matches `merge-pr` cancels the allow.
+- Documented: Codex also reads `<repo>/.codex/rules/` once the project's `.codex/` folder is trusted, which keeps the rule with the repository. A branch can then change it, so list `.codex/` under `human_only`. Not tested here in a running session; Step 7 shows whether it took effect.
+- Documented: the default workspace sandbox stops writes outside the workspace, which protects the command and its settings. Full access mode does not.
+
+## Antigravity (agy)
+
+`~/.gemini/antigravity-cli/settings.json`:
+
+```json
+{
+  "permissions": {
+    "allow": ["command(/Users/me/.local/bin/merge-pr acme/billing)"],
+    "deny": [
+      "command(gh pr merge)",
+      "write_file(/Users/me/.local/bin/merge-pr)",
+      "write_file(/Users/me/.config/merge-pr.json)"
+    ]
+  }
+}
+```
+
+- Tested with `agy -p` in `auto` mode: the allowed repository runs, with network access. Another repository, or no rule, doesn't run. `gh pr merge` is denied, and wrapped in `bash -c` it was refused as well.
+- Tested: `agy -p` exits 0 in every one of those cases. Look for `merged <sha>`.
+- Documented: deny beats ask, and ask beats allow, so an ask rule on all commands cancels the allow.
+
+## What deny rules don't do
+
+They stop the command an agent usually types. Another word order, a script, or a different client reaches the same server, and Claude Code's docs say the same of its own rules. What must hold belongs in the git service's rules, or behind a login that can't merge.

@@ -6,5 +6,6 @@
  {"expect":"not:pr-review-and-merge-policy","query":"Write the PR description for my current branch, feat/invoice-export, against main."},
  {"expect":"not:pr-review-and-merge-policy","query":"Review this PR diff for bugs before I merge it: https://github.com/acme/billing/pull/412"},
  {"expect":"not:pr-review-and-merge-policy","query":"Split my uncommitted changes into clean commits and push the branch."},
- {"expect":"not:pr-review-and-merge-policy","query":"Set up coverage and lint thresholds for this project and make CI fail when they drop."}
+ {"expect":"not:pr-review-and-merge-policy","query":"Set up coverage and lint thresholds for this project and make CI fail when they drop."},
+ {"expect":"not:setup-auto-merge","query":"Decide for this repo whether agents may merge their own PRs or a human has to, and write it into AGENTS.md."}
 ]
