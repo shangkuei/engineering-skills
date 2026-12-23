@@ -49,13 +49,13 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 | Service rules on the base branch | `gh api repos/<owner>/<repo>/rules/branches/<base>` |
 | Git hooks | `git config core.hooksPath`, or a hook manager's config |
 | Which agent tools are used | `.claude/`, `.codex/`, `.agents/`, and what the user says |
-| The reviewer | On recent PRs, from `gh api`: its login (an app's ends in `[bot]`), and how its verdict line starts. The verdict must be a new comment each time, not one it keeps editing, and must name the reviewed commit and no other |
+| The reviewer | On recent PRs, from `gh api`: its login (an app's ends in `[bot]`), and how its verdict line starts. The verdict must be a new comment each time, not one it keeps editing, and must name the reviewed commit: at least 10 characters of it, and no other word of 7 or more hex digits. A long number, such as a run ID in a link, counts as one |
 
 Report anything you couldn't read as unchecked.
 
 `CODEOWNERS` holds patterns, and `merge-pr` takes plain paths from the repository's root. List the files each pattern covers (`git ls-files`) and turn them into files and folders: `/.github/` becomes `.github`, and a bare `AGENTS.md` means every `AGENTS.md` in the tree. Neither a bare name nor a pattern such as `*.tf` can then cover files that don't exist yet, so tell the user that part stays with the service.
 
-**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account stops that by accident, not on purpose: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment (it can't see an edited review), and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
+**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account prevents an accidental self-review, not a deliberate one: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment (it can't see an edited review), and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
 
 ### Step 3: Give every rule an enforcer
 
@@ -66,7 +66,7 @@ Show this table filled in for the target. A rule nothing can enforce says "trust
 | Rule | Main enforcer | Backed up by |
 | --- | --- | --- |
 | Opened by a listed author, not a draft, the right base | `merge-pr` | Nothing |
-| Named checks passed on this commit | `merge-pr` | Service: required checks |
+| Named checks passed on this commit, and no other check failed | `merge-pr` | Service: required checks |
 | The reviewer was clean on this exact commit | `merge-pr` | Nothing |
 | No open threads or requested changes; branch has the base tip | `merge-pr` | Service: thread resolution, up-to-date branch |
 | Human-only paths are merged by a person | `merge-pr` refuses | Service: code owner review; a `pre-push` note |
@@ -84,6 +84,7 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed. So does anything the reviewer says after its clean verdict.
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 - A required check has to succeed. Skipped or neutral isn't enough.
+- Any other failed or cancelled check blocks too. One that is always red has to be fixed or removed first.
 
 ### Step 4: Install `merge-pr`
 
@@ -111,7 +112,7 @@ Then write into the repository's merge rules that agents merge only with `merge-
 - **The session that opened the PR** runs `merge-pr` when the PR looks ready. This is the default and needs nothing more.
 - **Unattended**, an Orca bot or a schedule does. See [references/orca.md](references/orca.md).
 
-A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. An `unknown:` line means the merge may have happened: look at the PR before doing anything else. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
+A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. Fixing means the work behind it: marking a draft ready, renaming a not-ready title, resolving a thread, or dismissing a review just to get past the refusal is a bypass. An `unknown:` line means the merge may have happened: look at the PR before doing anything else. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
 
 ### Step 7: Prove it
 

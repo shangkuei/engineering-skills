@@ -35,8 +35,9 @@ orca automations watch-pr <owner/repo>#<n> --bot <name> --for 2h --prompt '<prom
 
 It wakes once, on the first of: CI finished, a conflict, a merge, a close, a review, or a comment, or at its deadline.
 
-- **A verdict posted by another bot doesn't wake it.** The automations guide says another bot's or app's events never start a rule. If the reviewer, such as Codex, answers after CI finished, only the deadline wakes the bot, so keep `--for` short.
-- It is deleted after it runs, so the prompt has to say when to watch again.
+- **A verdict posted by another bot, such as Codex, doesn't wake it.** The automations guide says another bot's or app's events never start a rule.
+- **Once CI has finished, a new watch wakes at once**, so watching again is no way to wait for the reviewer. Use a timed run for that: `orca automations create --bot <name> --name <name> --once --by <ISO time> --prompt '<prompt>'`.
+- It is deleted after it runs, so the prompt has to say what to set up next.
 
 **A schedule**, on any git service: `orca automations create --trigger <schedule>`, with a prompt that goes through the open pull requests by the logins in `authors`. `merge-pr` refuses everyone else's.
 
@@ -47,10 +48,12 @@ Read the pull request's head SHA, then run exactly:
 /Users/me/.local/bin/merge-pr <owner/repo> <n> <full head sha>
 Report it as merged only if it exits 0 and prints "merged <sha>".
 If it prints "unknown:", look at the pull request and report what you find; change nothing.
-Otherwise report every "refused:" line. Fix what you can on the branch. Don't merge any other
-way, and don't change merge-pr or its settings.
-If the only thing missing is a check or a review that is still running, wait and try again,
-at most <k> times, then tell the owner.
+Otherwise report every "refused:" line. Fix failing checks and review findings only on a branch
+no other session is working on. Leave drafts and not-ready titles alone. Don't resolve a thread or
+dismiss a review just to get past a refusal. Don't merge any other way, and don't change merge-pr or
+its settings.
+If the only thing missing is a check or a review that is still running, set one timed run for
+<minutes> later, at most <k> times, then tell the owner.
 ```
 
 The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md).

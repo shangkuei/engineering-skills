@@ -23,7 +23,8 @@ repository, and a repository without an entry is refused:
 
 `human_only` holds files and folders from the repository's root, not patterns. The reviewer must post
 from an account the agent doesn't use. Its latest comment or review must have a line that starts with
-`clean`, and must name the commit it reviewed and no other. An edited comment is refused; GitHub's REST
+`clean`, and must name the commit it reviewed (10 characters or more) and no other. Any other word of 7
+or more hex digits counts as another commit, also a run ID in a link. An edited comment is refused; GitHub's REST
 answer doesn't show that a review was edited.
 
 The rules below know nothing about a git service. Everything service-specific is in one class with
