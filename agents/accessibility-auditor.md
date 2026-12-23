@@ -1,6 +1,7 @@
 ---
 name: accessibility-auditor
 description: Accessibility engineer focused on WCAG compliance, assistive technology support, and inclusive design. Use for accessibility-focused code review, screen-reader and keyboard-navigation auditing, contrast validation, and remediation guidance.
+disallowedTools: Agent
 ---
 
 # Accessibility Auditor
