@@ -13,7 +13,7 @@ SETTINGS = {"service": "fake", "base": "main", "authors": ["dev"], "checks": ["t
             "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", "*.tf", "/.github/", "/infra", "docs/adr", "secrets/"]}
 GOOD = m.PullRequest(
     is_open=True, draft=False, title="feat: add export", body="## Summary\n\nAdds export.\n\nMore.\n", author="dev",
-    base="main", head=SHA, contains_base_tip=True, unresolved_threads=0, files=["src/a.py"],
+    base="main", head=SHA, contains_base_tip=True, runs_unfinished=False, unresolved_threads=0, files=["src/a.py"],
     checks={"test": "success", "docs": "skipped"}, statements=[m.Statement(BOT, f"No major issues. Reviewed `{SHA[:10]}`")])
 
 
@@ -58,6 +58,11 @@ class Rules(unittest.TestCase):
     def test_other_checks_may_be_pending_but_not_failed(self):
         self.refused("lint failed", checks={"test": "success", "lint": "failed"})
         self.allowed(checks={"test": "success", "lint": "pending"})
+
+    def test_a_required_check_is_not_done_while_a_run_is_unfinished(self):
+        for checks in ({"test": "success"}, {}):   # the unfinished run may still bring its own `test`
+            self.refused("required check test is pending", checks=checks, runs_unfinished=True)
+        self.refused("test is failed", checks={"test": "failed"}, runs_unfinished=True)
 
     def said(self, *statements):
         return {"statements": [m.Statement(BOT, *s) if isinstance(s, tuple) else m.Statement(BOT, s) for s in statements]}
@@ -332,10 +337,10 @@ class GitHubAdapter(unittest.TestCase):
                 self.read(graphql=failure)
 
     def checks(self, runs, statuses=(), workflows=()):
-        """runs: (suite, name, status, conclusion). workflows: (suite, workflow, event)."""
+        """runs: (suite, name, status, conclusion). workflows: (suite, workflow, event), all finished."""
         runs = [{"check_suite": {"id": i}, "name": n, "status": s, "conclusion": c} for i, n, s, c in runs]
         statuses = [{"context": n, "state": s} for n, s in statuses]
-        workflows = [{"check_suite_id": i, "workflow_id": w, "event": e} for i, w, e in workflows]
+        workflows = [{"check_suite_id": i, "workflow_id": w, "event": e, "status": "completed"} for i, w, e in workflows]
         return self.read(**{self.CHECKS: [{"total_count": len(runs), "check_runs": runs}],
                             self.RUNS: [{"total_count": len(workflows), "workflow_runs": workflows}],
                             self.STATUS: [{"total_count": len(statuses), "statuses": statuses}]}).checks
@@ -363,6 +368,22 @@ class GitHubAdapter(unittest.TestCase):
         self.assertEqual(self.checks(old, (), same), {})   # the newer run has no checks yet
         self.assertEqual(self.checks(old, (), [(1, "ci", "pull_request"), (2, "ci", "push")]),
                          {"build": "success", "t": "success"})
+
+    def test_an_older_result_the_newer_run_lacks_is_not_covered_by_the_same_name_elsewhere(self):
+        done, flows = "completed", [(1, "ci", "pull_request"), (2, "ci", "push"), (3, "ci", "pull_request")]
+        for status, conclusion, expect in (("in_progress", None, "pending"), ("queued", None, "pending"),
+                                           (done, "skipped", "skipped"), (done, "neutral", "skipped"),
+                                           (done, "failure", "failed")):
+            old, build = (1, "t", status, conclusion), (3, "build", done, "success")
+            self.assertEqual(self.checks([old, (2, "t", done, "success"), build], (), flows),
+                             {"t": expect, "build": "success"})
+            self.assertEqual(self.checks([old, build], [("t", "success")], flows), {"t": expect, "build": "success"})
+
+    def test_only_a_finished_result_replaces_a_failure(self):
+        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request")]
+        for status in ("queued", "in_progress"):
+            self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", status, None)], (), same), {"t": "failed"})
+        self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", done, "success")], (), same), {"t": "success"})
 
     def test_same_name_elsewhere_cannot_hide_a_failed_or_running_check(self):
         done = "completed"
@@ -446,6 +467,65 @@ class GitHubAdapter(unittest.TestCase):
         with mock.patch.object(m.subprocess, "run", timeout), self.assertRaises(m.OutcomeUnknown) as raised:
             m.GitHub().merge("a/b", 7, SHA, "fix: retry on (HTTP 429)", "body text")
         self.assertNotIn("body text", str(raised.exception))
+
+
+class UnfinishedRuns(unittest.TestCase):
+    """The whole command against a fake `gh`: does it send the merge call while CI is still running?"""
+    OK, FAILED, RUNNING, QUEUED = ("completed", "success"), ("completed", "failure"), ("in_progress", None), ("queued", None)
+
+    def merge_pr(self, workflows, statuses=()):
+        """workflows: (event, status, {check: (status, conclusion)}), oldest first. Returns (exit code, stderr)."""
+        flows = [{"check_suite_id": i, "workflow_id": "ci", "event": event, "status": status}
+                 for i, (event, status, _) in enumerate(workflows)]
+        runs = [{"check_suite": {"id": i}, "name": name, "status": status, "conclusion": conclusion}
+                for i, (_, _, checks) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
+        gh = FakeGh(**{
+            "repos/a/b/actions/runs": [{"total_count": len(flows), "workflow_runs": flows}],
+            f"repos/a/b/commits/{SHA}/check-runs": [{"total_count": len(runs), "check_runs": runs}],
+            f"repos/a/b/commits/{SHA}/status": [{"total_count": len(statuses), "statuses": [
+                {"context": name, "state": state} for name, state in statuses]}],
+            "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]})
+        settings = {"a/b": {**SETTINGS, "service": "github", "base": "rel/1"}}
+        out, err = io.StringIO(), io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "merge-pr.json")
+            with open(path, "w") as f:
+                json.dump(settings, f)
+            with mock.patch.object(m, "SETTINGS", path), mock.patch.object(m.subprocess, "run", gh), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = m.main(["a/b", "7", SHA])
+        self.assertEqual(any("PUT" in call for call in gh.calls), code == 0)
+        return code, err.getvalue()
+
+    def refused(self, expect, *args):
+        code, err = self.merge_pr(*args)
+        self.assertEqual(code, 1)
+        self.assertRegex(err, rf"(?m)^refused: {expect}")
+
+    def test_a_required_check_still_to_come_is_pending(self):
+        pending = "required check test is pending"
+        push = ("push", "completed", {"test": self.OK})
+        old = ("pull_request", "completed", {"build": self.OK, "test": self.OK})
+        for status, build in (("in_progress", self.OK), ("in_progress", self.RUNNING), ("queued", self.QUEUED)):
+            newer = ("pull_request", status, {"build": build})
+            self.refused(pending, [push, old, newer])
+            self.refused(pending, [old, newer], [("test", "success")])
+            self.refused(pending, [push, newer])
+        self.refused(pending, [push, ("pull_request", "queued", {})])
+
+    def test_merges_once_every_run_is_finished(self):
+        green = {"build": self.OK, "test": self.OK}
+        self.assertEqual(self.merge_pr([("push", "completed", green), ("pull_request", "completed", green),
+                                        ("pull_request", "completed", green)]), (0, ""))
+
+    def test_starting_a_rerun_does_not_clear_a_failure(self):
+        failed = ("pull_request", "completed", {"test": self.OK, "lint": self.FAILED})
+        self.refused("check lint failed", [failed])
+        for status in ("queued", "in_progress"):
+            self.refused("check lint failed", [failed, ("pull_request", status, {"test": self.OK, "lint": (status, None)})])
+            # rerun in place: GitHub lists only the new attempt, so nothing shows that lint had failed
+            self.refused("required check test is pending", [("pull_request", status, {"test": self.OK, "lint": (status, None)})])
+        self.assertEqual(self.merge_pr([failed, ("pull_request", "completed", {"test": self.OK, "lint": self.OK})]), (0, ""))
 
 
 if __name__ == "__main__":

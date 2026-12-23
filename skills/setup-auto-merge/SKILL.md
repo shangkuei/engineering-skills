@@ -84,7 +84,7 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed. So does anything the reviewer says after its clean verdict.
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 - A required check has to succeed. Skipped or neutral isn't enough, even when another check with the same name succeeded.
-- Any other failed or cancelled check blocks too, until that same check runs again. One that is always red has to be fixed or removed first.
+- Any other failed or cancelled check blocks too, until that same check has run again and succeeded; a workflow rerun that is still queued or running doesn't clear it. One that is always red has to be fixed or removed first.
 - Each merge puts the other open PRs behind the base. Every one of them then needs an update, new checks, and a new review, so they merge one at a time.
 
 ### Step 4: Install `merge-pr`
