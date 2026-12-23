@@ -346,6 +346,15 @@ class GitHubAdapter(unittest.TestCase):
             self.assertEqual(self.checks([(2, "t", done, "success"), (1, "t", done, old)], (), same), {"t": "success"})
         self.assertEqual(self.checks([(2, "t", "queued", None), (1, "t", done, "success")], (), same), {"t": "pending"})
 
+    def test_a_newer_run_without_the_check_does_not_replace_it(self):
+        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request"), (3, "ci", "pull_request")]
+        for newer in ([], [(2, "lint", done, "skipped")], [(2, "lint", done, "neutral")]):
+            self.assertEqual(self.checks([(1, "lint", done, "failure"), (2, "t", done, "success"), *newer], (), same),
+                             {"lint": "failed", "t": "success"})
+        self.assertEqual(self.checks([(1, "t", done, "success"), (2, "t", done, "skipped")], (), same), {"t": "skipped"})
+        self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", done, "skipped"), (3, "t", done, "success")],
+                                     (), same), {"t": "success"})
+
     def test_same_name_elsewhere_cannot_hide_a_failed_or_running_check(self):
         done = "completed"
         for elsewhere in ([(1, "ci", "push"), (2, "ci", "pull_request")], [(1, "ci", "push"), (2, "docs", "push")], []):
@@ -354,6 +363,8 @@ class GitHubAdapter(unittest.TestCase):
             self.assertEqual(self.checks([(1, "t", "in_progress", None), (2, "t", done, "success")], (), elsewhere),
                              {"t": "pending"})
         self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", "queued", None)]), {"t": "failed"})
+        for state, expect in (("completed", "failed"), ("in_progress", "pending")):
+            self.assertEqual(self.checks([(1, "t", state, "failure"), (2, "t", done, "skipped")]), {"t": expect})
         # a skipped one may be the real test that never ran
         for conclusion in ("skipped", "neutral"):
             self.assertEqual(self.checks([(1, "t", done, conclusion), (2, "t", done, "success")], (),

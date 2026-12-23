@@ -8,6 +8,8 @@ Write the full path the same way in the rule and in the command: these tools mat
 
 Tested on 2026-12-23 with Claude Code 2.1.357, codex-cli 0.180.0 and agy 1.6.3 on macOS, first with a stand-in for `merge-pr`, then with real pull requests in a private GitHub repository. Tested means seen there; documented means the tool's docs say so and nobody here has tried it. Run Step 7 again after upgrading a tool.
 
+Besides `merge-pr`, each example allows `gh pr view`, so the agent can read the head SHA: `gh pr view <n> --repo <owner/repo> --json headRefOid`. That rule covers every repository the login can read, and no prefix rule can narrow it, so tell the user. A run that also lists pull requests, comments, or pushes needs a rule for each of those commands (`gh pr list`, `gh pr comment`, `git push`). Add only what its prompt asks for.
+
 ## Claude Code
 
 User settings, `~/.claude/settings.json`:
@@ -70,7 +72,7 @@ codex execpolicy check --rules ~/.codex/rules/merge-pr.rules /Users/me/.local/bi
 - Tested: a rule matches only a leading run of words. `gh pr -R acme/billing merge 7` gets past the first `forbidden` rule, and `gh api <path> -X PUT` and `gh api -XPUT <path>` get past the second. The last rule also blocks other `gh api -X PUT` calls; leave it out if agents need them.
 - Tested: inside Codex's sandbox `gh pr view` has no network, and the agent needs it to learn the head SHA.
 - Tested: an allowed command runs outside the sandbox without a prompt, and a real merge went through that way. Documented: the strictest matching rule wins, so a `prompt` or `forbidden` rule elsewhere that matches `merge-pr` cancels the allow.
-- Tested in a running session: Codex also reads `<repo>/.codex/rules/` once the project is trusted, which keeps the rule with the repository. A branch can then change it, so list `/.codex/` under `human_only`.
+- Tested in a running session: Codex also reads `<repo>/.codex/rules/` once the project is trusted, which keeps the rule with the repository. A branch can then change it, so list `.codex/` under `human_only`, without a leading slash: Codex reads these folders in subfolders too.
 - Documented: the default workspace sandbox stops writes outside the workspace, which protects the command and its settings. Full access mode does not.
 
 ## Antigravity (agy)
@@ -80,7 +82,10 @@ codex execpolicy check --rules ~/.codex/rules/merge-pr.rules /Users/me/.local/bi
 ```json
 {
   "permissions": {
-    "allow": ["command(/Users/me/.local/bin/merge-pr acme/billing)"],
+    "allow": [
+      "command(/Users/me/.local/bin/merge-pr acme/billing)",
+      "command(gh pr view)"
+    ],
     "deny": [
       "command(gh pr merge)",
       "write_file(/Users/me/.local/bin/merge-pr)",

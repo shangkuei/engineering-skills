@@ -46,7 +46,8 @@ Whichever you use, decide who updates the branches. After each merge the other p
 Put this in either prompt. The last paragraph is for a watch; a schedule takes the one below it instead:
 
 ```text
-Read the pull request's head SHA, then run exactly:
+Read the pull request's head SHA with this command, then merge with the next one, exactly as written:
+gh pr view <n> --repo <owner/repo> --json headRefOid
 /Users/me/.local/bin/merge-pr <owner/repo> <n> <full head sha>
 Report it as merged only if it exits 0 and prints "merged <sha>".
 If it prints "unknown:", look at the pull request and report what you find; change nothing.
@@ -56,8 +57,8 @@ and not-ready titles alone. Don't resolve a thread or dismiss a review just to g
 Don't merge any other way, and don't change merge-pr or its settings.
 
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
-you pushed a fix, create one timed run for <minutes> later with this same
-prompt and the attempt number raised by one. On the last attempt, set nothing and tell the owner.
+you pushed a fix, create one timed run for <minutes> later with this same prompt and the attempt
+number raised by one. On the last attempt, set nothing and tell the owner.
 ```
 
 For a schedule, the next run is the retry, and an extra timed run would only collide with it:
@@ -67,4 +68,4 @@ If a check or a review is still running, leave the pull request for the next run
 waiting on the same commit <hours> ago, tell the owner.
 ```
 
-The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md).
+The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md), including one for each other command the prompt leads to, such as `gh pr list` for a schedule. A command without a rule stops an unattended run. If you don't want to allow pushes, take the sentence about fixes out of the prompt.
