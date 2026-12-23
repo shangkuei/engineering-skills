@@ -7,7 +7,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | Path | Contents |
 | --- | --- |
 | `skills/<name>/SKILL.md` | One skill per folder. The folder name matches the `name` in the frontmatter. |
-| `skills/<name>/references/` | Supporting files the skill loads on demand. `references/shared/` holds copies of files that several skills use. |
+| `skills/<name>/references/` | Supporting files the skill loads on demand. `references/shared/` holds files meant for sharing; when several skills use one, each has an identical copy. |
 | `skills/<name>/agents/openai.yaml` | Present on entry skills only. It sets `allow_implicit_invocation: false` for Codex. |
 | `agents/*.md` | Specialist reviewer agents. `launch` calls `code-reviewer`, `security-auditor`, and `test-engineer`; the others are invoked by name. |
 | `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
