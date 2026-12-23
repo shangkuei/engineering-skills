@@ -53,7 +53,7 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 
 Report anything you couldn't read as unchecked.
 
-Most `CODEOWNERS` lines can go into `human_only` as they are: `/.github/`, `AGENTS.md` (at any depth), `*.tf`. `merge-pr` refuses a `*` in a path with folders, such as `/apps/*/deploy`. Use the folder above it, or list what it covers now (`git ls-files`) and tell the user that new matches stay with the service.
+Most `CODEOWNERS` patterns can go into `human_only` as they are, without the owners behind them: `/.github/`, `AGENTS.md` (at any depth), `*.tf`. `merge-pr` refuses a `*` in a path with folders, such as `/apps/*/deploy`. Use the folder above it, or list what it covers now (`git ls-files`) and tell the user that new matches stay with the service.
 
 **The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account prevents an accidental self-review, not a deliberate one: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment (it can't see an edited review), and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
 

@@ -10,7 +10,7 @@ SHA, OLD = "a1b2c3d4e5" + "0" * 30, "f0" * 20
 OLD_SHORT = OLD[:10]
 BOT = "reviewer[bot]"
 SETTINGS = {"service": "fake", "base": "main", "authors": ["dev"], "checks": ["test"],
-            "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", "*.tf", "/.github/", "/infra", "docs/adr"]}
+            "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", "*.tf", "/.github/", "/infra", "docs/adr", "secrets/"]}
 GOOD = m.PullRequest(
     is_open=True, draft=False, title="feat: add export", body="## Summary\n\nAdds export.\n\nMore.\n", author="dev",
     base="main", head=SHA, contains_base_tip=True, unresolved_threads=0, files=["src/a.py"],
@@ -102,7 +102,7 @@ class Rules(unittest.TestCase):
 
     def test_human_only_paths(self):
         for path in ("AGENTS.md", "new/dir/AGENTS.md", "main.tf", "new/dir/x.tf", ".github/workflows/ci.yml",
-                     ".github", "infra/a", "infra", "docs/adr/1.md"):
+                     ".github", "infra/a", "infra", "docs/adr/1.md", "secrets/a", "x/secrets/a/b", "x.tf/a"):
             self.refused("human-only", files=["src/a.py", path])
         self.allowed(files=["x.github/a", ".github2/a", "src/.github/a", "src/infra/a", "src/docs/adr/1.md",
                             "AGENTS.md.bak", "a.tf.md", "agents.md"])
@@ -191,9 +191,14 @@ class Run(unittest.TestCase):
             del missing[key]
             self.write({"acme/billing": missing})
             self.assertIn(key, self.run_with(FakeService())[1][0])
-        for path in ("./AGENTS.md", "//.github", "docs/*.md", "/*.md", "**/x", ".github/**", "docs/?.md", "?.md", "[a]", "!x", "/", " AGENTS.md"):
+        for path in ("./AGENTS.md", "//.github", "docs/*.md", "/*.md", "**/x", ".github/**", "docs/?.md", "?.md", "[a]", "!x", "/", " AGENTS.md", "AGENTS.md ",
+                     "/.github/ @me", "AGENTS.md\t@me", "apps/ @org/team", "*.tf me@example.com", "apps/ # note",
+                     "docs//adr", "docs/./adr", "docs/../apps", ".", ".."):
             self.write({"acme/billing": {**SETTINGS, "human_only": ["AGENTS.md", path]}})
             self.assertIn("human_only", self.run_with(FakeService())[1][0], path)
+        for path in ("My Docs/", "packages/@acme", "/.github/", "*.tf", ".env"):
+            self.write({"acme/billing": {**SETTINGS, "human_only": [path]}})
+            self.assertEqual(self.run_with(FakeService())[1], [], path)
         for text in ("not json", "[]", '{"acme/billing": []}'):
             self.write(text)
             self.assertIsNone(self.run_with(FakeService())[0])

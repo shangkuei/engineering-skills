@@ -21,8 +21,9 @@ repository, and a repository without an entry is refused:
                      "clean": "Codex Review: Didn't find any major issues"},
         "human_only": ["AGENTS.md", "*.tf", "/.github/"]}}
 
-`human_only` holds files and folders, spelled as in CODEOWNERS. A name with no slash before its end is
-covered at any depth and may use `*`. Anything else is a path from the repository's root, without `*`.
+`human_only` holds files and folders, spelled as in CODEOWNERS but without the owners. A name with no
+slash before its end is covered at any depth and may use `*`. Anything else is a path from the
+repository's root, without `*`.
 
 The reviewer must post from an account the agent doesn't use. Its latest comment or review must have a
 line that starts with `clean`, and must name the commit it reviewed (10 characters or more) and no other.
@@ -315,7 +316,8 @@ def load_settings(path, repo):
         return isinstance(value, list) and all(text(v) for v in value)
 
     def path_entry(value):   # refuse any spelling that covers() would match against nothing
-        return not re.search(r"^\./|^//|[?\[\]!\\]|\*.*/.|/.*\*|\s$|^\s", value) and value.strip("/") != ""
+        dead = r"//|(^|/)\.\.?(/|$)|[?\[\]!\\]|\*.*/.|/.*\*|^\s|\s$|\s#|\s\S*@"   # the last two: a comment, an owner
+        return not re.search(dead, value) and value.strip("/") != ""
 
     try:
         problems = [name for name, ok in (

@@ -43,7 +43,7 @@ It wakes once, on the first of: CI finished, a conflict, a merge, a close, a rev
 
 Whichever you use, decide who updates the branches. After each merge the other pull requests are behind the base. Either their own sessions rebase them and ask for a new review, or the prompt lets the run do that for one pull request at a time. Without either, the first merge of a night is the last.
 
-Put this in either prompt:
+Put this in either prompt. The last paragraph is for a watch; a schedule takes the one below it instead:
 
 ```text
 Read the pull request's head SHA, then run exactly:
@@ -54,8 +54,17 @@ Otherwise report every "refused:" line. Fix failing checks and review findings o
 no other session is working on. Leave drafts and not-ready titles alone. Don't resolve a thread or
 dismiss a review just to get past a refusal. Don't merge any other way, and don't change merge-pr or
 its settings.
-If the only thing missing is a check or a review that is still running, set one timed run for
-<minutes> later, at most <k> times, then tell the owner.
+
+This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
+you pushed a fix and asked for a new review, create one timed run for <minutes> later with this same
+prompt and the attempt number raised by one. On the last attempt, set nothing and tell the owner.
+```
+
+For a schedule, the next run is the retry, and an extra timed run would only collide with it:
+
+```text
+If a check or a review is still running, leave the pull request for the next run. If it was already
+waiting on the same commit <hours> ago, tell the owner.
 ```
 
 The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md).
