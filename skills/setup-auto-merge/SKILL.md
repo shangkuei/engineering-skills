@@ -104,7 +104,7 @@ Ask before each change on the user's machine or the service, naming the change. 
 
 ### Step 5: Allow it in each agent tool
 
-Follow [references/agent-permissions.md](references/agent-permissions.md): one allow rule for `merge-pr` with the repository as its first argument, deny rules for the raw merge commands, and no agent writes to the command or its settings. These rules widen what an agent may do, so show the exact text and let the user add it or say yes to it.
+Follow [references/agent-permissions.md](references/agent-permissions.md): one allow rule for `merge-pr` with the repository as its first argument, one for a read-only command that shows the pull request's head SHA, deny rules for the raw merge commands, and no agent writes to the command or its settings. These rules widen what an agent may do, so show the exact text and let the user add it or say yes to it.
 
 Then write into the repository's merge rules that agents merge only with `merge-pr`, and drop any raw merge command shown there. An agent follows the command it is shown.
 
