@@ -1,0 +1,10 @@
+[
+ {"expect":"setup-auto-merge","query":"Our merge policy is already in AGENTS.md, but Claude Code still stops and asks every time it tries to merge a PR. Set it up so PRs merge by themselves once the rules pass."},
+ {"expect":"setup-auto-merge","query":"Set up auto-merge for my Orca project: the agent should merge a PR on its own when CI is green and Codex's review is clean."},
+ {"expect":"setup-auto-merge","query":"I want Codex and agy to merge approved PRs overnight without anyone at the keyboard. Which permissions do they need, and how do I stop them merging anything that fails the rules?"},
+ {"expect":"setup-auto-merge","query":"For auto-merging PRs in this repo, which rules should the agent check, which should GitHub enforce, and which belong in a git hook? Set it up."},
+ {"expect":"not:setup-auto-merge","query":"Write down how agents in this repo should raise PRs, who reviews them, and who is allowed to merge."},
+ {"expect":"not:setup-auto-merge","query":"Agents keep pushing with --no-verify. Add a hook that blocks it."},
+ {"expect":"not:setup-auto-merge","query":"Is PR 412 ready? Review the diff for bugs before I merge it."},
+ {"expect":"not:setup-auto-merge","query":"Set up a GitHub Actions workflow that runs lint and tests on every pull request."}
+]

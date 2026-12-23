@@ -83,3 +83,11 @@ Checks the trigger of the new `enforce-rules-with-hooks` skill. The first four p
 | 2026-12-11 | `routing_diff.py`, base `55febfe` vs head `267e6ed`, 2 runs, Sonnet | Base 8/16, head 16/16 (+8, no regressions). All four positive prompts went from `Bash` with no skill to `enforce-rules-with-hooks` on both runs. |
 
 `repeated-correction.json` on the same two revisions, 2 runs, Sonnet: base 10/12, head 12/12. No prompt routed to `enforce-rules-with-hooks`; the "stop using `any`" prompt went to `constraint-driven-development` on both head runs (base: `Bash` twice).
+
+## setup-auto-merge.json
+
+Checks the trigger of the new `setup-auto-merge` skill. The first four prompts should route to it; the last four are neighbours that must not (a merge policy, a `--no-verify` hook, a diff review, and a CI workflow). The `pr-review-and-merge-policy` and `enforce-rules-with-hooks` sets each gained one `not:setup-auto-merge` prompt, so they run whenever this trigger changes.
+
+| Date | Descriptions | Result |
+| --- | --- | --- |
+| 2026-12-23 | `routing_diff.py`, base `ae2537e` vs the working tree that added the skill, 2 runs, Sonnet | Base 8/16, head 16/16 (+8). `pr-review-and-merge-policy.json` 16/18 on both, `enforce-rules-with-hooks.json` 18/18 on both. |

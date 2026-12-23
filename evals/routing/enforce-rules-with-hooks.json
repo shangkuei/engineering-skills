@@ -6,5 +6,6 @@
  {"expect":"not:enforce-rules-with-hooks","query":"I keep having to tell Claude not to use `any` in our TypeScript. It's already in CLAUDE.md. Fix this properly."},
  {"expect":"not:enforce-rules-with-hooks","query":"Write down how agents in this repo should raise PRs, get them reviewed, and when they can merge."},
  {"expect":"not:enforce-rules-with-hooks","query":"Add our naming conventions and test commands to CLAUDE.md so new agent sessions pick them up."},
- {"expect":"not:enforce-rules-with-hooks","query":"Set up a GitHub Actions workflow that runs lint and tests on every pull request."}
+ {"expect":"not:enforce-rules-with-hooks","query":"Set up a GitHub Actions workflow that runs lint and tests on every pull request."},
+ {"expect":"not:setup-auto-merge","query":"Turn our commit message and protected path rules into git hooks so agents can't skip them."}
 ]
