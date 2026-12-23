@@ -354,6 +354,10 @@ class GitHubAdapter(unittest.TestCase):
             self.assertEqual(self.checks([(1, "t", "in_progress", None), (2, "t", done, "success")], (), elsewhere),
                              {"t": "pending"})
         self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", "queued", None)]), {"t": "failed"})
+        # a skipped one may be the real test that never ran
+        for conclusion in ("skipped", "neutral"):
+            self.assertEqual(self.checks([(1, "t", done, conclusion), (2, "t", done, "success")], (),
+                                         [(1, "ci", "push"), (2, "docs", "push")]), {"t": "skipped"})
         # two jobs with one name in the same run
         self.assertEqual(self.checks([(1, "t", done, "failure"), (1, "t", done, "success")]), {"t": "failed"})
 
@@ -365,6 +369,7 @@ class GitHubAdapter(unittest.TestCase):
     def test_a_status_cannot_turn_a_check_run_green(self):
         self.assertEqual(self.checks([(1, "t", "completed", "failure")], [("t", "success")]), {"t": "failed"})
         self.assertEqual(self.checks([(1, "t", "in_progress", None)], [("t", "success")]), {"t": "pending"})
+        self.assertEqual(self.checks([(1, "t", "completed", "skipped")], [("t", "success")]), {"t": "skipped"})
         self.assertEqual(self.checks([(1, "t", "completed", "success")], [("t", "failure")]), {"t": "failed"})
 
     def test_statements_are_ordered_and_marked(self):

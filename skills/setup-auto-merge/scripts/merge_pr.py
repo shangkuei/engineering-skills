@@ -179,7 +179,7 @@ def summary_paragraph(body):
 class GitHub:
     """Reads and merges through the signed-in `gh`."""
     CHECK_STATES = {"success": "success", "neutral": "skipped", "skipped": "skipped"}
-    WORST_LAST = ("skipped", "success", "pending", "failed")
+    WORST_LAST = ("success", "skipped", "pending", "failed")
     THREADS = """query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
       repository(owner: $owner, name: $name) { pullRequest(number: $number) {
         reviewThreads(first: 100, after: $endCursor) {
@@ -315,7 +315,7 @@ def load_settings(path, repo):
     def texts(value):
         return isinstance(value, list) and all(text(v) for v in value)
 
-    def path_entry(value):   # refuse any spelling that covers() would match against nothing
+    def path_entry(value):   # refuse common spellings that would match nothing; it can't catch a wrong name
         dead = r"//|(^|/)\.\.?(/|$)|[?\[\]!\\]|\*.*/.|/.*\*|^\s|\s$|\s#|\s\S*@"   # the last two: a comment, an owner
         return not re.search(dead, value) and value.strip("/") != ""
 
