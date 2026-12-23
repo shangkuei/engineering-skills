@@ -41,6 +41,8 @@ It wakes once, on the first of: CI finished, a conflict, a merge, a close, a rev
 
 **A schedule**, on any git service: `orca automations create --trigger <schedule>`, with a prompt that goes through the open pull requests by the logins in `authors`. `merge-pr` refuses everyone else's.
 
+Whichever you use, decide who updates the branches. After each merge the other pull requests are behind the base. Either their own sessions rebase them and ask for a new review, or the prompt lets the run do that for one pull request at a time. Without either, the first merge of a night is the last.
+
 Put this in either prompt:
 
 ```text

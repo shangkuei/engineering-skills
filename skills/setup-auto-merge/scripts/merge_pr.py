@@ -19,13 +19,15 @@ repository, and a repository without an entry is refused:
         "checks": ["test"],
         "reviewer": {"login": "chatgpt-codex-connector[bot]",
                      "clean": "Codex Review: Didn't find any major issues"},
-        "human_only": ["AGENTS.md", ".github"]}}
+        "human_only": ["AGENTS.md", "*.tf", "/.github/"]}}
 
-`human_only` holds files and folders from the repository's root, not patterns. The reviewer must post
-from an account the agent doesn't use. Its latest comment or review must have a line that starts with
-`clean`, and must name the commit it reviewed (10 characters or more) and no other. Any other word of 7
-or more hex digits counts as another commit, also a run ID in a link. An edited comment is refused; GitHub's REST
-answer doesn't show that a review was edited.
+`human_only` holds files and folders, spelled as in CODEOWNERS. A name with no slash before its end is
+covered at any depth and may use `*`. Anything else is a path from the repository's root, without `*`.
+
+The reviewer must post from an account the agent doesn't use. Its latest comment or review must have a
+line that starts with `clean`, and must name the commit it reviewed (10 characters or more) and no other.
+Any other word of 7 or more hex digits counts as another commit, also a run ID in a link. An edited
+comment is refused; GitHub's REST answer doesn't show that a review was edited.
 
 The rules below know nothing about a git service. Everything service-specific is in one class with
 read() and merge(), listed in SERVICES.
@@ -34,6 +36,7 @@ It is a guard against habit, not a security boundary: an agent's own login may b
 """
 import json, os, re, subprocess, sys
 from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
 from urllib.parse import quote
 
 EXIT_MERGED, EXIT_REFUSED, EXIT_USAGE, EXIT_UNKNOWN = 0, 1, 2, 3
@@ -139,9 +142,17 @@ def review_rule(pr, settings, sha):
         yield f"{pr.unresolved_threads} unresolved review thread(s)"
 
 
+def covers(entry, path):
+    """An entry with no slash before its end names a file or folder anywhere; any other is a path from the root."""
+    name = entry.rstrip("/")
+    if "/" not in name:
+        return any(fnmatchcase(part, name) for part in path.split("/"))
+    return (path + "/").startswith(name.lstrip("/") + "/")
+
+
 def human_only_rule(pr, settings, sha):
     for path in sorted(set(pr.files)):
-        if any(path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") for p in settings["human_only"]):
+        if any(covers(entry, path) for entry in settings["human_only"]):
             yield f"{path} is a human-only path; a person has to merge this"
 
 
@@ -303,8 +314,8 @@ def load_settings(path, repo):
     def texts(value):
         return isinstance(value, list) and all(text(v) for v in value)
 
-    def plain_path(value):   # a CODEOWNERS pattern would match nothing here, so refuse it
-        return not re.search(r"^\.?/|[*?\[\]!\\]|\s$|^\s", value) and value.strip("/") != ""
+    def path_entry(value):   # refuse any spelling that covers() would match against nothing
+        return not re.search(r"^\./|^//|[?\[\]!\\]|\*.*/.|/.*\*|\s$|^\s", value) and value.strip("/") != ""
 
     try:
         problems = [name for name, ok in (
@@ -313,7 +324,7 @@ def load_settings(path, repo):
             ("authors", texts(settings["authors"])),
             ("checks", texts(settings["checks"]) and settings["checks"] != []),
             ("reviewer", text(settings["reviewer"]["login"]) and text(settings["reviewer"]["clean"])),
-            ("human_only", texts(settings["human_only"]) and all(map(plain_path, settings["human_only"]))))
+            ("human_only", texts(settings["human_only"]) and all(map(path_entry, settings["human_only"]))))
             if not ok]
     except (KeyError, TypeError) as e:
         raise Unreadable(f"the settings for {repo} are incomplete: {e}")

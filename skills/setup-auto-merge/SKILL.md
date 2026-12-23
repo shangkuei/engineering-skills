@@ -53,7 +53,7 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 
 Report anything you couldn't read as unchecked.
 
-`CODEOWNERS` holds patterns, and `merge-pr` takes plain paths from the repository's root. List the files each pattern covers (`git ls-files`) and turn them into files and folders: `/.github/` becomes `.github`, and a bare `AGENTS.md` means every `AGENTS.md` in the tree. Neither a bare name nor a pattern such as `*.tf` can then cover files that don't exist yet, so tell the user that part stays with the service.
+Most `CODEOWNERS` lines can go into `human_only` as they are: `/.github/`, `AGENTS.md` (at any depth), `*.tf`. `merge-pr` refuses a `*` in a path with folders, such as `/apps/*/deploy`. Use the folder above it, or list what it covers now (`git ls-files`) and tell the user that new matches stay with the service.
 
 **The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account prevents an accidental self-review, not a deliberate one: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment (it can't see an edited review), and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
 
@@ -85,6 +85,7 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 - A required check has to succeed. Skipped or neutral isn't enough.
 - Any other failed or cancelled check blocks too. One that is always red has to be fixed or removed first.
+- Each merge puts the other open PRs behind the base. Every one of them then needs an update, new checks, and a new review, so they merge one at a time.
 
 ### Step 4: Install `merge-pr`
 
