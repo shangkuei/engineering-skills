@@ -34,9 +34,9 @@ class ChangedSkills(unittest.TestCase):
 
     def test_entry_skill_is_not_routable(self):
         # Entry skills run only by name, so their descriptions never compete for routing.
-        head = {"ship": skill("ship", "new", "disable-model-invocation: true\n")}
-        self.assertEqual(self.changed({"ship": skill("ship", "old", "disable-model-invocation: true\n")}, head),
-                         {"ship": False})
+        head = {"launch": skill("launch", "new", "disable-model-invocation: true\n")}
+        self.assertEqual(self.changed({"launch": skill("launch", "old", "disable-model-invocation: true\n")}, head),
+                         {"launch": False})
 
     def test_unchanged_skills_are_ignored(self):
         same = {"a": skill("a", "d")}
