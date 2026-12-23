@@ -473,32 +473,43 @@ class UnfinishedRuns(unittest.TestCase):
     """The whole command against a fake `gh`: does it send the merge call while CI is still running?"""
     OK, FAILED, RUNNING, QUEUED = ("completed", "success"), ("completed", "failure"), ("in_progress", None), ("queued", None)
 
-    def merge_pr(self, workflows, statuses=()):
-        """workflows: (event, status, {check: (status, conclusion)}), oldest first. Returns (exit code, stderr)."""
+    def answers(self, workflows, statuses):
         flows = [{"check_suite_id": i, "workflow_id": "ci", "event": event, "status": status}
                  for i, (event, status, _) in enumerate(workflows)]
         runs = [{"check_suite": {"id": i}, "name": name, "status": status, "conclusion": conclusion}
                 for i, (_, _, checks) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
-        gh = FakeGh(**{
+        return {
             "repos/a/b/actions/runs": [{"total_count": len(flows), "workflow_runs": flows}],
             f"repos/a/b/commits/{SHA}/check-runs": [{"total_count": len(runs), "check_runs": runs}],
             f"repos/a/b/commits/{SHA}/status": [{"total_count": len(statuses), "statuses": [
                 {"context": name, "state": state} for name, state in statuses]}],
-            "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]})
+            "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]}
+
+    def merge_pr(self, workflows, statuses=(), last_appears_after=None):
+        """workflows: (event, status, {check: (status, conclusion)}), as listed; a later one has a higher suite number.
+        last_appears_after: the last one starts only after the call with this in its path. Returns (exit code, stderr)."""
+        gh = FakeGh(**self.answers(workflows[:-1] if last_appears_after else workflows, statuses))
+
+        def answer(cmd, **options):
+            result = gh(cmd, **options)
+            if last_appears_after and any(last_appears_after in word for word in cmd):
+                gh.answers.update(self.answers(workflows, statuses))
+            return result
+
         settings = {"a/b": {**SETTINGS, "service": "github", "base": "rel/1"}}
         out, err = io.StringIO(), io.StringIO()
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "merge-pr.json")
             with open(path, "w") as f:
                 json.dump(settings, f)
-            with mock.patch.object(m, "SETTINGS", path), mock.patch.object(m.subprocess, "run", gh), \
+            with mock.patch.object(m, "SETTINGS", path), mock.patch.object(m.subprocess, "run", answer), \
                     contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = m.main(["a/b", "7", SHA])
         self.assertEqual(any("PUT" in call for call in gh.calls), code == 0)
         return code, err.getvalue()
 
-    def refused(self, expect, *args):
-        code, err = self.merge_pr(*args)
+    def refused(self, expect, *args, **options):
+        code, err = self.merge_pr(*args, **options)
         self.assertEqual(code, 1)
         self.assertRegex(err, rf"(?m)^refused: {expect}")
 
@@ -512,6 +523,21 @@ class UnfinishedRuns(unittest.TestCase):
             self.refused(pending, [old, newer], [("test", "success")])
             self.refused(pending, [push, newer])
         self.refused(pending, [push, ("pull_request", "queued", {})])
+
+    def test_any_unfinished_run_counts(self):
+        pending, green = "required check test is pending", {"test": self.OK}
+        for status in ("waiting", "requested", "pending"):   # waiting: a deploy that needs an approval, for one
+            self.refused(pending, [("pull_request", "completed", green), ("pull_request", status, {})])
+        self.refused(pending, [("pull_request", "in_progress", {}), ("push", "completed", green)])   # not the last one
+        self.refused(pending, [("pull_request", "completed", green), ("push", "in_progress", {})])   # another event
+
+    def test_a_run_that_starts_while_the_rest_is_read_is_seen(self):
+        # So the runs are read last before the checks. One that starts after that can still be missed.
+        for call in ("/files", "/reviews", "/compare/", "graphql"):
+            with self.subTest(after=call):
+                self.refused("required check test is pending", [
+                    ("pull_request", "completed", {"build": self.OK, "test": self.OK}),
+                    ("pull_request", "in_progress", {"build": self.RUNNING})], last_appears_after=call)
 
     def test_merges_once_every_run_is_finished(self):
         green = {"build": self.OK, "test": self.OK}

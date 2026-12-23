@@ -221,15 +221,19 @@ class GitHub:
         if len(files) != pr["changed_files"]:   # GitHub stops listing files on very large pull requests
             raise Unreadable(f"GitHub listed {len(files)} of {pr['changed_files']} changed files")
         reviews = self.pages(f"{root}/pulls/{number}/reviews")
+        comparison = self.api(f"{root}/compare/{quote(base, safe='')}...{head}")
+        unresolved_threads = self.unresolved_threads(repo, number)
+        # Right before the check runs: a run that starts between the two reads is missed.
         workflow_runs = self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")
+        checks = self.checks(root, head, workflow_runs)
         return PullRequest(
             is_open=pr["state"] == "open", draft=pr["draft"], title=pr["title"], body=pr["body"] or "",
             author=pr["user"]["login"], base=base, head=head,
-            contains_base_tip=self.api(f"{root}/compare/{quote(base, safe='')}...{head}")["behind_by"] == 0,
+            contains_base_tip=comparison["behind_by"] == 0,
             runs_unfinished=any(r["status"] != "completed" for r in workflow_runs),
-            unresolved_threads=self.unresolved_threads(repo, number),
+            unresolved_threads=unresolved_threads,
             files=[f[k] for f in files for k in ("filename", "previous_filename") if f.get(k)],
-            checks=self.checks(root, head, workflow_runs),
+            checks=checks,
             statements=self.statements(self.pages(f"{root}/issues/{number}/comments"), reviews),
             changes_requested=self.changes_requested(reviews))
 
