@@ -44,7 +44,7 @@ for d in skills/*/; do ln -sfn "$PWD/$d" ~/.claude/skills/"$(basename "$d")"; do
 for f in agents/*.md; do ln -sfn "$PWD/$f" ~/.claude/agents/"$(basename "$f")"; done
 ```
 
-Workflow skills are self-contained, so you can link only the ones you want; shared reference files are copied into every skill that needs them. Entry skills are not: each one loads the workflow skills it wraps, and `launch` also uses the agents, so link those along with it.
+Workflow skills work on their own, so you can link only the ones you want; shared reference files are copied into every skill that needs them, and a few skills point to another skill for a side topic. Entry skills are not self-contained: each one loads other skills, and `launch` also uses the agents and the orchestration guide in `doubt-driven-development`, so link those along with it.
 
 To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
 
