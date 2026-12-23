@@ -68,4 +68,4 @@ If a check or a review is still running, leave the pull request for the next run
 waiting on the same commit <hours> ago, tell the owner.
 ```
 
-The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md), including one for each other command the prompt leads to, such as `gh pr list` for a schedule. A command without a rule stops an unattended run. Unless the service blocks direct pushes to the base branch for this login, allow no pushes and take the sentence about fixes out of the prompt.
+The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md), including one for each other command the prompt leads to, such as `gh pr list` for a schedule. Don't count on what happens without a rule. Tested, as noted there: Claude Code's default mode didn't run such a command unattended, its auto mode did, and agy did in one of two tests. Unless the service blocks direct pushes to the base branch for this login, allow no pushes and take the sentence about fixes out of the prompt.
