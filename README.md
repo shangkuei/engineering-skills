@@ -46,6 +46,8 @@ for f in agents/*.md; do ln -sfn "$PWD/$f" ~/.claude/agents/"$(basename "$f")"; 
 
 You can link only the workflow skills you want; shared reference files are copied into every skill that needs them. Many skills point to other skills or agents, so link those too to be sure the pointers work. Entry skills, `using-agent-skills`, and `skill-port` need other parts of the pack. Link each entry skill together with the skills it loads; for `launch`, also link the agents and `doubt-driven-development`.
 
+After a pull that adds or renames a skill or agent, run the two `for` lines again from the clone, because the pull doesn't create the new link. A rename also leaves the old link dangling, so delete that one yourself.
+
 To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
 
 ### As a plugin (cloud sessions)

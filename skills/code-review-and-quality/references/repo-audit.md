@@ -2,7 +2,7 @@
 
 Use this when the request is to audit a codebase, package, or folder rather than a change. It applies the five axes from [SKILL.md](../SKILL.md) to code as it stands. It reports only and changes no code.
 
-Adapted from [ponytail-audit](https://github.com/DietrichGebert/ponytail/blob/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/skills/ponytail-audit/SKILL.md) (MIT). See `docs/upstreams.md`.
+Adapted from [ponytail-audit](https://github.com/DietrichGebert/ponytail/blob/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/skills/ponytail-audit/SKILL.md) by DietrichGebert, MIT license; see the [upstream license](https://github.com/DietrichGebert/ponytail/blob/ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10/LICENSE).
 
 ## 1. Map first
 
