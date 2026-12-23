@@ -142,7 +142,7 @@ One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are 
 
 Claude Code enforces only part of this catalog's rule against nesting:
 
-- **Subagents can nest.** ["By default, a subagent can spawn subagents of its own, up to three layers below the main conversation."](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents) Unless a persona drops the `Agent` tool, nothing on the platform stops Anti-pattern B (persona-calls-persona) or a shallow Anti-pattern D (deep persona trees).
+- **Subagents can nest.** ["By default, a subagent can spawn subagents of its own, up to three layers below the main conversation."](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents) Unless a persona drops the `Agent` tool, nothing on the platform stops Anti-pattern B (persona-calls-persona) or an Anti-pattern D (deep persona trees) within that limit.
 - **"No nested teams"** — teammates cannot spawn their own teammates, but they can still spawn subagents.
 
 "Personas do not invoke other personas" is therefore this pack's own rule, for the reasons given under those anti-patterns. Check for it when you review a new persona or command.
