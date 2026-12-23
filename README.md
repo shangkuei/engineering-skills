@@ -30,7 +30,7 @@ The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/
 | Operate | `ci-cd-and-automation`, `observability-and-instrumentation`, `shipping-and-launch`, `deprecation-and-migration`, `documentation-and-adrs` |
 | Meta | `using-agent-skills` (maps tasks to skills), `skill-port` (assesses an upstream skill for adoption) |
 
-**Agents** in [agents/](agents): `code-reviewer`, `security-auditor`, `test-engineer`, `accessibility-auditor`, and `web-performance-auditor`. The entry skills call them for independent reviews.
+**Agents** in [agents/](agents): `code-reviewer`, `security-auditor`, `test-engineer`, `accessibility-auditor`, and `web-performance-auditor`. `/launch` calls the first three for independent reviews; ask for the other two by name.
 
 ## Install
 

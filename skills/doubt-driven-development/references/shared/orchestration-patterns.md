@@ -110,7 +110,7 @@ main agent → research sub-agent (reads 50 files) → digest → main agent con
 
 **Cost:** one isolated sub-agent context. Worth it any time the alternative is loading hundreds of files into the main context.
 
-**On Claude Code, use the built-in `Explore` subagent** rather than defining a custom research persona. `Explore` runs on Haiku, is denied write/edit tools, and is purpose-built for this pattern. Define a custom research subagent only when `Explore` doesn't fit (e.g. you need a domain-specific system prompt the model wouldn't infer).
+**On Claude Code, use the built-in `Explore` subagent** rather than defining a custom research persona. `Explore` runs on the parent conversation's model (when that is Fable, on Opus or Fable depending on how you connect), is denied write/edit tools, and is purpose-built for this pattern. Define a custom research subagent only when `Explore` doesn't fit (e.g. you need a domain-specific system prompt the model wouldn't infer).
 
 ---
 
@@ -128,7 +128,7 @@ Claude Code has two parallelism primitives. Pattern 3 (parallel fan-out with mer
 
 | | Subagents | Agent Teams |
 |--|-----------|-------------|
-| Coordination | Main agent fans out, sub-agents only report back | Teammates message each other, share a task list |
+| Coordination | Main agent fans out, sub-agents report back; ones Claude named when spawning them can also message each other | Teammates message each other, share a task list |
 | Context | Own context window per subagent | Own context window per teammate |
 | When to use | Independent tasks producing reports | Collaborative work needing discussion |
 | Status | Stable | Experimental — requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` |
@@ -136,7 +136,7 @@ Claude Code has two parallelism primitives. Pattern 3 (parallel fan-out with mer
 
 **The personas in this repo work in both modes.** When spawned as subagents (e.g. by `/launch`), they report findings to the main session. When spawned as teammates (`Spawn a teammate using the security-auditor agent type…`), they can challenge each other's findings directly. The persona definition is the same; only the spawning context changes.
 
-One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are honored when it runs as a subagent but **ignored when it runs as a teammate** — teammates load skills and MCP servers from your project and user settings, the same as a regular session. If a persona depends on a specific skill or MCP server being loaded, configure it at the session level so it's available in both modes.
+One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are honored when it runs as a subagent (except `mcpServers` in a plugin agent, see below), but not always when it runs as a teammate. `skills` is **ignored for every teammate**. `mcpServers` is **ignored for an in-process teammate** (the default display mode) and applied for a split-pane one under the same rules as for a subagent, so a plugin agent's is still ignored. Where a field is ignored, the teammate loads skills or MCP servers from your project and user settings. If a persona depends on a specific skill or MCP server being loaded, configure it at the session level so it's available in both modes.
 
 ### Platform-enforced rules
 
@@ -161,9 +161,9 @@ Don't redefine these. Layer your specialist personas (code-reviewer, security-au
 
 ### Frontmatter restrictions for plugin agents
 
-Plugin subagents do **not** support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields — these are silently ignored. If a future persona needs any of those, the user must copy the file into `.claude/agents/` or `~/.claude/agents/` instead.
+Plugin subagents do **not** support the `hooks`, `mcpServers`, `permissionMode`, or `initialPrompt` frontmatter fields — these are silently ignored. If a future persona needs any of those, the user must copy the file into `.claude/agents/` or `~/.claude/agents/` instead.
 
-The fields that DO work in plugin agents are: `name`, `description`, `tools`, `disallowedTools`, `model`, `maxTurns`, `skills`, `memory`, `background`, `effort`, `isolation`, `color`, `initialPrompt`. Use `model` per-persona if you want to optimize cost (e.g. Haiku for `test-engineer` coverage scans, Sonnet for `code-reviewer`, Opus for `security-auditor`).
+The fields that DO work in plugin agents include: `name`, `description`, `tools`, `disallowedTools`, `model`, `maxTurns`, `skills`, `memory`, `background`, `effort`, `isolation`, `color`. Use `model` per-persona if you want to optimize cost (e.g. Haiku for `test-engineer` coverage scans, Sonnet for `code-reviewer`, Opus for `security-auditor`).
 
 ### Spawning multiple subagents in parallel
 
@@ -248,17 +248,17 @@ The lead spawns three teammates referencing the existing persona names. The pers
 5. `test-engineer` proposes a focused integration test for whichever theory is winning, which the team uses to verify before declaring consensus.
 6. The lead synthesizes the converged finding and presents it to you.
 
-You can interrupt at any teammate by cycling with `Shift+Down` and typing — useful for redirecting an investigator who's gone down a wrong path.
+You can message any teammate directly: in in-process mode, select it in the agent panel with the up and down arrow keys, press `Enter`, and type; in split-pane mode, switch to its pane. This is useful for redirecting an investigator who's gone down a wrong path.
 
-### When to clean up
+### When to shut down
 
-When the investigation lands on a root cause, tell the lead:
+When the investigation lands on a root cause, tell the lead to shut down each teammate, using the name shown in the agent panel. For example, for a teammate named `code-reviewer`:
 
 ```
-Clean up the team
+Ask the code-reviewer teammate to shut down
 ```
 
-Always cleanup through the lead, not a teammate (per the docs: teammates lack full team context for cleanup).
+The lead sends the request, and the teammate can approve it or reject it with an explanation. Claude Code removes the team config directory when the lead's session exits normally.
 
 ### Cost expectation
 
@@ -266,7 +266,7 @@ Three Sonnet teammates running for ~10–15 minutes of investigation costs notic
 
 ### Anti-pattern in this scenario
 
-Do **not** rebuild this as a `/debug` slash command that fans out subagents. Subagents can't message each other — you'd lose the adversarial debate that makes the pattern work. If a workflow keeps coming up, document the trigger prompt above as a snippet rather than wrapping it in a slash command that misuses subagents.
+Do **not** rebuild this as a `/debug` slash command that fans out subagents. Subagents work for the main agent and return results to it; only ones Claude named when spawning them can message each other. You'd lose the self-coordinated adversarial debate that makes the pattern work. If a workflow keeps coming up, document the trigger prompt above as a snippet rather than wrapping it in a slash command that misuses subagents.
 
 ### When *not* to use Agent Teams
 
