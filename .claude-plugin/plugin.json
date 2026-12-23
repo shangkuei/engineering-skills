@@ -1,6 +1,6 @@
 {
   "name": "engineering-skills",
-  "description": "Engineering skills and review agents for the full software lifecycle: spec, plan, build, test, review, and ship.",
+  "description": "Engineering skills and review agents for the full software lifecycle: spec, plan, build, test, review, and launch.",
   "author": { "name": "shangkuei" },
   "repository": "https://github.com/shangkuei/engineering-skills",
   "license": "MIT"
