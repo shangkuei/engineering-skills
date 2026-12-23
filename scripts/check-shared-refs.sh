@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fail when copies of a shared reference have drifted apart.
-# Each skill carries its own copy under references/shared/ so it works when
-# installed alone; this keeps those copies identical.
+# Each skill that uses one carries its own copy under references/shared/, so a
+# workflow skill's references work when it is installed alone; this keeps the
+# copies identical.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
