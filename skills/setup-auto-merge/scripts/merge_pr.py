@@ -223,7 +223,8 @@ class GitHub:
         reviews = self.pages(f"{root}/pulls/{number}/reviews")
         comparison = self.api(f"{root}/compare/{quote(base, safe='')}...{head}")
         unresolved_threads = self.unresolved_threads(repo, number)
-        # Right before the check runs: a run that starts between the two reads is missed.
+        # Right before the check runs: a run that starts between the two reads is missed. Never after them: a run
+        # that fails in between would count as finished, with its failed check not in the list.
         workflow_runs = self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")
         checks = self.checks(root, head, workflow_runs)
         return PullRequest(

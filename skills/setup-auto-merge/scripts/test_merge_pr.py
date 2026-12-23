@@ -485,14 +485,15 @@ class UnfinishedRuns(unittest.TestCase):
                 {"context": name, "state": state} for name, state in statuses]}],
             "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]}
 
-    def merge_pr(self, workflows, statuses=(), last_appears_after=None):
+    def merge_pr(self, workflows, statuses=(), earlier=None, until=()):
         """workflows: (event, status, {check: (status, conclusion)}), as listed; a later one has a higher suite number.
-        last_appears_after: the last one starts only after the call with this in its path. Returns (exit code, stderr)."""
-        gh = FakeGh(**self.answers(workflows[:-1] if last_appears_after else workflows, statuses))
+        earlier: what GitHub shows instead, until a call with one of `until` in its path was answered.
+        Returns (exit code, stderr)."""
+        gh = FakeGh(**self.answers(workflows if earlier is None else earlier, statuses))
 
         def answer(cmd, **options):
             result = gh(cmd, **options)
-            if last_appears_after and any(last_appears_after in word for word in cmd):
+            if any(path in word for path in until for word in cmd):
                 gh.answers.update(self.answers(workflows, statuses))
             return result
 
@@ -533,11 +534,17 @@ class UnfinishedRuns(unittest.TestCase):
 
     def test_a_run_that_starts_while_the_rest_is_read_is_seen(self):
         # So the runs are read last before the checks. One that starts after that can still be missed.
+        old = ("pull_request", "completed", {"build": self.OK, "test": self.OK})
+        newer = ("pull_request", "in_progress", {"build": self.RUNNING})
         for call in ("/files", "/reviews", "/compare/", "graphql"):
             with self.subTest(after=call):
-                self.refused("required check test is pending", [
-                    ("pull_request", "completed", {"build": self.OK, "test": self.OK}),
-                    ("pull_request", "in_progress", {"build": self.RUNNING})], last_appears_after=call)
+                self.refused("required check test is pending", [old, newer], earlier=[old], until=(call,))
+
+    def test_a_run_that_fails_between_reading_the_runs_and_the_checks_is_seen(self):
+        # Whichever is read first sees the run unfinished. Checks first would pair old checks with "all finished".
+        push = ("push", "completed", {"test": self.OK})
+        self.refused("required check test is failed", [push, ("pull_request", "completed", {"test": self.FAILED})],
+                     earlier=[push, ("pull_request", "in_progress", {})], until=("/actions/runs", "/check-runs"))
 
     def test_merges_once_every_run_is_finished(self):
         green = {"build": self.OK, "test": self.OK}
