@@ -51,12 +51,12 @@ Read the pull request's head SHA, then run exactly:
 Report it as merged only if it exits 0 and prints "merged <sha>".
 If it prints "unknown:", look at the pull request and report what you find; change nothing.
 Otherwise report every "refused:" line. Fix failing checks and review findings only on a branch
-no other session is working on. Leave drafts and not-ready titles alone. Don't resolve a thread or
-dismiss a review just to get past a refusal. Don't merge any other way, and don't change merge-pr or
-its settings.
+no other session is working on, and after pushing a fix ask <reviewer> for a new review. Leave drafts
+and not-ready titles alone. Don't resolve a thread or dismiss a review just to get past a refusal.
+Don't merge any other way, and don't change merge-pr or its settings.
 
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
-you pushed a fix and asked for a new review, create one timed run for <minutes> later with this same
+you pushed a fix, create one timed run for <minutes> later with this same
 prompt and the attempt number raised by one. On the last attempt, set nothing and tell the owner.
 ```
 
