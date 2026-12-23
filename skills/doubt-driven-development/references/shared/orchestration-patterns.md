@@ -136,7 +136,7 @@ Claude Code has two parallelism primitives. Pattern 3 (parallel fan-out with mer
 
 **The personas in this repo work in both modes.** When spawned as subagents (e.g. by `/launch`), they report findings to the main session. When spawned as teammates (`Spawn a teammate using the security-auditor agent type…`), they can challenge each other's findings directly. The persona definition is the same; only the spawning context changes.
 
-One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are honored when it runs as a subagent, but not always when it runs as a teammate. `skills` is **ignored for every teammate**. `mcpServers` is **ignored for an in-process teammate** (the default display mode) and applied for a split-pane one. Where a field is ignored, the teammate loads skills or MCP servers from your project and user settings. If a persona depends on a specific skill or MCP server being loaded, configure it at the session level so it's available in both modes.
+One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are honored when it runs as a subagent (except `mcpServers` in a plugin agent, see below), but not always when it runs as a teammate. `skills` is **ignored for every teammate**. `mcpServers` is **ignored for an in-process teammate** (the default display mode) and applied for a split-pane one. Where a field is ignored, the teammate loads skills or MCP servers from your project and user settings. If a persona depends on a specific skill or MCP server being loaded, configure it at the session level so it's available in both modes.
 
 ### Platform-enforced rules
 
@@ -163,7 +163,7 @@ Don't redefine these. Layer your specialist personas (code-reviewer, security-au
 
 Plugin subagents do **not** support the `hooks`, `mcpServers`, `permissionMode`, or `initialPrompt` frontmatter fields — these are silently ignored. If a future persona needs any of those, the user must copy the file into `.claude/agents/` or `~/.claude/agents/` instead.
 
-The fields that DO work in plugin agents are: `name`, `description`, `tools`, `disallowedTools`, `model`, `maxTurns`, `skills`, `memory`, `background`, `effort`, `isolation`, `color`. Use `model` per-persona if you want to optimize cost (e.g. Haiku for `test-engineer` coverage scans, Sonnet for `code-reviewer`, Opus for `security-auditor`).
+The fields that DO work in plugin agents include: `name`, `description`, `tools`, `disallowedTools`, `model`, `maxTurns`, `skills`, `memory`, `background`, `effort`, `isolation`, `color`. Use `model` per-persona if you want to optimize cost (e.g. Haiku for `test-engineer` coverage scans, Sonnet for `code-reviewer`, Opus for `security-auditor`).
 
 ### Spawning multiple subagents in parallel
 
@@ -252,13 +252,13 @@ You can message any teammate directly: in in-process mode, select it in the agen
 
 ### When to shut down
 
-When the investigation lands on a root cause, tell the lead to shut down each teammate by name:
+When the investigation lands on a root cause, tell the lead to shut down each teammate, using the name shown in the agent panel. For example, for a teammate named `code-reviewer`:
 
 ```
 Ask the code-reviewer teammate to shut down
 ```
 
-The lead sends the request, and the teammate can approve it or reject it with an explanation. There is no separate team cleanup step: Claude Code removes the team config directory when the lead's session exits normally.
+The lead sends the request, and the teammate can approve it or reject it with an explanation. Claude Code removes the team config directory when the lead's session exits normally.
 
 ### Cost expectation
 
