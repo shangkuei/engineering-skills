@@ -16,7 +16,7 @@ The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/
 | `test` | Run test-driven development for new behavior, or the Prove-It workflow for a bug. |
 | `review` | Review a change across correctness, readability, architecture, security, and performance. |
 | `constraints` | Agree on a project quality bar and enforce it with a check, guard, or ratchet. |
-| `ship` | Run launch checks and combine code, security, and test reviews into a go or no-go. |
+| `launch` | Run launch checks and combine code, security, and test reviews into a go or no-go. |
 
 **Workflow skills** the agent picks up when a task matches their description.
 
@@ -44,7 +44,7 @@ for d in skills/*/; do ln -sfn "$PWD/$d" ~/.claude/skills/"$(basename "$d")"; do
 for f in agents/*.md; do ln -sfn "$PWD/$f" ~/.claude/agents/"$(basename "$f")"; done
 ```
 
-Each skill is self-contained, so you can also link only the ones you want. Shared reference files are copied into every skill that needs them.
+You can link only the workflow skills you want; shared reference files are copied into every skill that needs them. Many skills point to other skills or agents, so link those too to be sure the pointers work. Entry skills, `using-agent-skills`, and `skill-port` need other parts of the pack. Link each entry skill together with the skills it loads; for `launch`, also link the agents and `doubt-driven-development`.
 
 To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
 
