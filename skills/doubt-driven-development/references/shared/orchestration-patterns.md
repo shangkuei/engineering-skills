@@ -32,12 +32,12 @@ user → code-reviewer → report → user
 A slash command that wraps one persona with the project's skills. Saves the user from re-explaining the workflow every time.
 
 ```
-/review → code-reviewer (with code-review-and-quality skill) → report
+/<command> → one persona (with the skill it needs) → report
 ```
 
 **Use when:** the same single-persona invocation happens repeatedly with the same setup.
 
-**Examples in this repo:** `/review`, `/test`, `/code-simplify`.
+**Examples in this repo:** none. `/review` and `/test` run their skills in the main session and spawn no persona.
 
 **Cost:** same as direct invocation. The slash command is just a saved prompt.
 
@@ -87,7 +87,7 @@ user runs:  /spec  →  /plan  →  /build  →  /test  →  /review  →  /laun
 
 **Examples in this repo:** the entire DEFINE → PLAN → BUILD → VERIFY → REVIEW → SHIP lifecycle.
 
-**Cost:** one sub-agent context per step. Free for the orchestration layer because there is no orchestrator agent.
+**Cost:** each step runs in the main session, plus any sub-agents its skill spawns, such as the `/launch` fan-out (Pattern 3). Free for the orchestration layer because there is no orchestrator agent.
 
 **Why not automate it:** an LLM "lifecycle orchestrator" would (a) lose nuance between steps because it has to summarize for hand-off, (b) skip the human checkpoints that catch wrong-direction work early, and (c) double the token cost via paraphrasing turns.
 
@@ -116,7 +116,7 @@ main agent → research sub-agent (reads 50 files) → digest → main agent con
 
 ## Claude Code compatibility
 
-This catalog is harness-agnostic, but most readers will run it on Claude Code. Here's how each pattern maps onto Claude Code's primitives — and where the platform enforces our rules for us.
+This catalog is harness-agnostic, but most readers will run it on Claude Code. Here's how each pattern maps onto Claude Code's primitives — and which of our rules the platform enforces.
 
 ### Where personas live
 
@@ -140,12 +140,12 @@ One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are 
 
 ### Platform-enforced rules
 
-Two rules in this catalog aren't just convention — Claude Code enforces them:
+Claude Code enforces only part of this catalog's rule against nesting:
 
-- **"Subagents cannot spawn other subagents"** (verbatim from the docs). Anti-pattern B (persona-calls-persona) and Anti-pattern D (deep persona trees) cannot exist on Claude Code by construction.
-- **"No nested teams"** — teammates cannot spawn their own teams. Same anti-patterns blocked at the team level.
+- **Subagents can nest.** ["By default, a subagent can spawn subagents of its own, up to three layers below the main conversation."](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents) Unless a persona drops the `Agent` tool, nothing on the platform stops Anti-pattern B (persona-calls-persona) or a shallow Anti-pattern D (deep persona trees).
+- **"No nested teams"** — teammates cannot spawn their own teammates, but they can still spawn subagents.
 
-This means you can adopt the patterns in this catalog without worrying about contributors accidentally building the anti-patterns. They'll just fail to load.
+"Personas do not invoke other personas" is therefore this pack's own rule, for the reasons given under those anti-patterns. Check for it when you review a new persona or command.
 
 ### Built-in subagents to know about
 
@@ -167,7 +167,7 @@ The fields that DO work in plugin agents are: `name`, `description`, `tools`, `d
 
 ### Spawning multiple subagents in parallel
 
-In Claude Code, parallel fan-out (Pattern 3) requires issuing **multiple Agent tool calls in a single assistant turn**. Sequential turns serialize execution. `/launch` calls this out explicitly. Any new orchestrator command should do the same.
+In Claude Code, parallel fan-out (Pattern 3) requires issuing **multiple Agent tool calls in a single assistant turn**. Sequential turns serialize execution. `/launch` asks for its reviews to run in parallel. Any new orchestrator command should do the same.
 
 ---
 
@@ -262,7 +262,7 @@ Always cleanup through the lead, not a teammate (per the docs: teammates lack fu
 
 ### Cost expectation
 
-Three Sonnet teammates running for ~10–15 minutes of investigation costs noticeably more than the same three personas spawned as subagents by `/launch`. The justification is *quality of conclusion* — for production debugging where the wrong fix is expensive, the extra tokens are a bargain. For a routine PR review, stick with `/launch`.
+Three Sonnet teammates running for ~10–15 minutes of investigation costs noticeably more than the same three personas spawned as subagents by `/launch`. The justification is *quality of conclusion* — for production debugging where the wrong fix is expensive, the extra tokens are a bargain. For a routine PR review, stick with `/review`.
 
 ### Anti-pattern in this scenario
 
@@ -293,9 +293,9 @@ A persona whose job is to decide which other persona to call.
 - Pure routing layer with no domain value
 - Adds two paraphrasing hops → information loss + roughly 2× token cost
 - The user already knew they wanted a review; they could have called `/review` directly
-- Replicates the work that slash commands and intent mapping in `AGENTS.md` already do
+- Replicates the work that slash commands and the mapping in the `using-agent-skills` skill already do
 
-**What to do instead:** add or refine slash commands. Document intent → command mapping in `AGENTS.md`.
+**What to do instead:** add or refine slash commands. Document intent → command mapping in the `using-agent-skills` skill.
 
 ---
 
