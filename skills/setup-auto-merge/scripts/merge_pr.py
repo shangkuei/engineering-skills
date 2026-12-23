@@ -23,7 +23,8 @@ repository, and a repository without an entry is refused:
 
 `human_only` holds files and folders from the repository's root, not patterns. The reviewer must post
 from an account the agent doesn't use. Its latest comment or review must have a line that starts with
-`clean`, must name the commit it reviewed and no other, and must not have been edited.
+`clean`, and must name the commit it reviewed and no other. An edited comment is refused; GitHub's REST
+answer doesn't show that a review was edited.
 
 The rules below know nothing about a git service. Everything service-specific is in one class with
 read() and merge(), listed in SERVICES.
@@ -110,9 +111,10 @@ def checks_rule(pr, settings, sha):
 
 
 def reviewed_only(statement, sha):
-    """True when the statement names `sha` as the commit it is about, and no other commit."""
+    """True when the text names `sha`, and nothing points at another commit. The commit the service attached
+    is not enough: GitHub fills in the newest one when a reviewer leaves it out, even if it read an older one."""
     words = COMMIT_WORD.findall(statement.text)
-    named = statement.commit == sha or any(len(w) >= MIN_SHA_PREFIX for w in words)
+    named = any(len(w) >= MIN_SHA_PREFIX for w in words)
     return named and statement.commit in ("", sha) and all(sha.startswith(w) for w in words)
 
 
@@ -125,7 +127,7 @@ def review_rule(pr, settings, sha):
     if latest is None:
         yield f"{login} has not reviewed it"
     elif not reviewed_only(latest, sha):
-        yield f"the latest word from {login} is not about {sha} alone; ask for a new review"
+        yield f"the latest word from {login} does not name {sha} as the only commit; ask for a new review"
     elif not any(line.strip().startswith(clean) for line in latest.text.splitlines()):
         yield f"the latest review by {login} is not clean"
     elif latest.edited:
@@ -174,7 +176,9 @@ class GitHub:
         cmd = ["gh", "api", "--hostname", "github.com", *args]
         try:
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SECONDS)
-        except (OSError, subprocess.TimeoutExpired) as e:
+        except subprocess.TimeoutExpired:   # its text holds the whole command, so don't pass it on
+            raise Unreadable(f"GitHub call failed: no answer in {TIMEOUT_SECONDS} seconds")
+        except OSError as e:
             raise Unreadable(f"GitHub call failed: {e}")
         if res.returncode != 0:
             raise Unreadable(f"GitHub call failed: {res.stderr.strip() or res.stdout.strip()}")

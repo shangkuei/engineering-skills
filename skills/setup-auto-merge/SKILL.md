@@ -44,18 +44,18 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 | What | Where |
 | --- | --- |
 | Merge policy, human-only paths | `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS` |
-| Who opens the agents' PRs | The author login on recent PRs |
+| Who opens the agents' PRs | The author login on recent PRs, as `gh api` gives it (`.user.login`) |
 | Check names, from a recent PR's head | `gh api repos/<owner>/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'` |
 | Service rules on the base branch | `gh api repos/<owner>/<repo>/rules/branches/<base>` |
 | Git hooks | `git config core.hooksPath`, or a hook manager's config |
 | Which agent tools are used | `.claude/`, `.codex/`, `.agents/`, and what the user says |
-| The reviewer | Who posts the verdict on recent PRs, its fixed wording, and whether it names the commit |
+| The reviewer | On recent PRs, from `gh api`: its login (an app's ends in `[bot]`), and how its verdict line starts. The verdict must be a new comment each time, not one it keeps editing, and must name the reviewed commit and no other |
 
 Report anything you couldn't read as unchecked.
 
-`CODEOWNERS` holds patterns, and `merge-pr` takes plain paths from the repository's root. List the files each pattern covers (`git ls-files`) and turn them into files and folders: `/.github/` becomes `.github`, and a bare `AGENTS.md` means every `AGENTS.md` in the tree. A pattern such as `*.tf` can't cover files that don't exist yet, so tell the user that part stays with the service.
+`CODEOWNERS` holds patterns, and `merge-pr` takes plain paths from the repository's root. List the files each pattern covers (`git ls-files`) and turn them into files and folders: `/.github/` becomes `.github`, and a bare `AGENTS.md` means every `AGENTS.md` in the tree. Neither a bare name nor a pattern such as `*.tf` can then cover files that don't exist yet, so tell the user that part stays with the service.
 
-**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account stops that by accident, not on purpose: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment, and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
+**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account stops that by accident, not on purpose: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment (it can't see an edited review), and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
 
 ### Step 3: Give every rule an enforcer
 
@@ -79,10 +79,11 @@ Show this table filled in for the target. A rule nothing can enforce says "trust
 - **Service rules are the stronger lock where they bind the agent's login.** On GitHub, admins can be exempt or on a bypass list, and an agent often works as the maintainer. Check that before you call a rule enforced. Propose the missing ones; `pr-review-and-merge-policy` has the settings. The setup works without them, and the report then says so.
 - **Don't add the service's own auto-merge as a second path.** It doesn't know the reviewer's verdict.
 
-Two rules are stricter than many written policies. If the policy disagrees, tell the user and change the policy with their yes, so the two don't contradict each other:
+These rules are stricter than many written policies. If the policy disagrees, tell the user and change the policy with their yes, so the two don't contradict each other:
 
 - A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed. So does anything the reviewer says after its clean verdict.
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
+- A required check has to succeed. Skipped or neutral isn't enough.
 
 ### Step 4: Install `merge-pr`
 
@@ -97,7 +98,7 @@ Ask before each change on the user's machine or the service, naming the change. 
 
 2. Write `~/.config/merge-pr.json`, one entry per repository. The script's header describes the fields. Use the names and wording from Step 2, not guesses: `clean` is how the line with the verdict starts. A repository without an entry is refused.
 
-3. The commit body is the first paragraph under `## Summary` in the PR description, so the PR template needs that heading.
+3. The commit body is the first paragraph under `## Summary` in the PR description, so the PR template needs that heading. `merge-pr` adds no trailers: where the repository requires `Signed-off-by` or `Co-authored-by` on the merged commit, don't go on until the user decides.
 
 ### Step 5: Allow it in each agent tool
 

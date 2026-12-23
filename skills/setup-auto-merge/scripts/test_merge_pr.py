@@ -64,16 +64,17 @@ class Rules(unittest.TestCase):
 
     def test_review_must_name_this_commit(self):
         self.refused("has not reviewed", statements=[])
-        for text in ("No major issues", f"No major issues. Reviewed `{OLD_SHORT}`", f"No major issues {SHA[:7]}"):
-            self.refused("not about", **self.said(text))
-        self.allowed(**self.said(("No major issues", SHA)))
+        for text in ("No major issues", f"No major issues. Reviewed `{OLD_SHORT}`", f"No major issues {SHA[:7]}",
+                     ("No major issues", SHA)):   # the service may attach a commit the reviewer never read
+            self.refused("does not name", **self.said(text))
+        self.allowed(**self.said((f"No major issues {SHA}", SHA)))
 
     def test_review_that_names_another_commit_too_does_not_count(self):
         both = f"No major issues.\nReviewed commit: `{OLD_SHORT}`. Not yet reviewed: `{SHA}`"
-        self.refused("not about", **self.said(both))
-        self.refused("not about", **self.said((both, SHA)))
-        self.refused("not about", **self.said((f"No major issues {SHA}", OLD)))
-        self.refused("not about", **self.said((f"No major issues. Reviewed {OLD_SHORT[:7]}", SHA)))
+        self.refused("does not name", **self.said(both))
+        self.refused("does not name", **self.said((both, SHA)))
+        self.refused("does not name", **self.said((f"No major issues {SHA}", OLD)))
+        self.refused("does not name", **self.said(f"No major issues. {SHA}, after {OLD_SHORT[:7]}"))
         self.allowed(**self.said(f"No major issues, nothing effaced or defaced. {SHA}"))
 
     def test_clean_text_must_start_a_line(self):
@@ -90,8 +91,8 @@ class Rules(unittest.TestCase):
 
     def test_latest_word_wins_even_when_it_names_no_commit(self):
         clean = f"No major issues {SHA}"
-        self.refused("not clean", **self.said(clean, ("Some suggestions", SHA)))
-        self.refused("not about", **self.said(clean, "I was wrong, do not merge."))
+        self.refused("not clean", **self.said(clean, (f"Some suggestions {SHA}", SHA)))
+        self.refused("does not name", **self.said(clean, "I was wrong, do not merge."))
         self.allowed(**self.said(("Some suggestions", SHA), clean))
         self.allowed(statements=GOOD.statements + [m.Statement("dev", "thanks")])
 
@@ -345,6 +346,7 @@ class GitHubAdapter(unittest.TestCase):
                              {"t": "failed"})
             self.assertEqual(self.checks([(1, "t", "in_progress", None), (2, "t", done, "success")], (), elsewhere),
                              {"t": "pending"})
+        self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", "queued", None)]), {"t": "failed"})
         # two jobs with one name in the same run
         self.assertEqual(self.checks([(1, "t", done, "failure"), (1, "t", done, "success")]), {"t": "failed"})
 
@@ -402,9 +404,16 @@ class GitHubAdapter(unittest.TestCase):
                 {"merged": False, "sha": "e" * 40})
         for answer in lost:
             self.assertEqual(self.merge(answer, merged), "d" * 40)
-            for pr in ({**FakeGh.PR, "merged": False}, {**merged, "head": {"sha": OLD}}, "HTTP 502"):
+            for pr in ({**merged, "merged": False}, {**merged, "head": {"sha": OLD}}, "HTTP 502"):
                 with self.assertRaises(m.OutcomeUnknown):
                     self.merge(answer, pr)
+
+    def test_a_title_cannot_make_a_timeout_look_like_a_refusal(self):
+        def timeout(cmd, **_):
+            raise subprocess.TimeoutExpired(cmd, 60)
+        with mock.patch.object(m.subprocess, "run", timeout), self.assertRaises(m.OutcomeUnknown) as raised:
+            m.GitHub().merge("a/b", 7, SHA, "fix: retry on (HTTP 429)", "body text")
+        self.assertNotIn("body text", str(raised.exception))
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ User settings, `~/.claude/settings.json`:
 - Tested: in auto mode, `gh pr merge` is denied. The allowed command runs, but it also ran without the allow rule, because the prompt asked for it. So in auto mode don't count on the missing rule to stop another repository; `merge-pr` refuses it for having no entry.
 - Documented: in auto mode, a narrow allow rule is applied before the classifier looks at the command. Broad rules, such as ones naming an interpreter, are dropped in auto mode, and `autoMode.classifyAllShell` suspends them all. Step 7 tells you whether the merge goes through on this machine.
 - **The Bash sandbox.** On macOS, `gh` can fail inside it with a TLS certificate error (seen here). By the docs, naming the command in `sandbox.excludedCommands` runs it outside the sandbox: `"/Users/me/.local/bin/merge-pr *"`. Don't have the agent declare domains for the command instead: the docs say that sends it back to the classifier even when an allow rule matches.
-- Documented: the `gh api` deny rule matches the usual form of that call, and the `Edit` rules cover the file tools. Shell writes to those paths are stopped by the sandbox, or by nothing when it is off.
+- Documented: the `gh api` deny rule matches the usual form of that call, and the `Edit` rules cover the file tools. Shell writes to those paths are stopped only by the sandbox, and by the docs a blocked command may be rerun outside it unless `sandbox.allowUnsandboxedCommands` is `false`.
 
 ## Codex
 
