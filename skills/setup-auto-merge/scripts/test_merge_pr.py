@@ -6,14 +6,15 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import merge_pr as m
 
-SHA, OLD = "a1b2c3d4e5" + "0" * 30, "f" * 40
+SHA, OLD = "a1b2c3d4e5" + "0" * 30, "f0" * 20
+OLD_SHORT = OLD[:10]
 BOT = "reviewer[bot]"
-SETTINGS = {"service": "fake", "base": "main", "checks": ["test"],
-            "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", ".github/"]}
+SETTINGS = {"service": "fake", "base": "main", "authors": ["dev"], "checks": ["test"],
+            "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", ".github", "infra/"]}
 GOOD = m.PullRequest(
     is_open=True, draft=False, title="feat: add export", body="## Summary\n\nAdds export.\n\nMore.\n", author="dev",
     base="main", head=SHA, contains_base_tip=True, unresolved_threads=0, files=["src/a.py"],
-    checks={"test": "success", "docs": "skipped"}, statements=[(BOT, f"No major issues. Reviewed `{SHA[:10]}`", None)])
+    checks={"test": "success", "docs": "skipped"}, statements=[m.Statement(BOT, f"No major issues. Reviewed `{SHA[:10]}`")])
 
 
 class Rules(unittest.TestCase):
@@ -32,6 +33,9 @@ class Rules(unittest.TestCase):
         self.refused("not open", is_open=False)
         self.refused("draft", draft=True)
         self.refused("targets dev", base="dev")
+
+    def test_only_listed_authors(self):
+        self.refused("opened by stranger", author="stranger")
 
     def test_title_markers_but_not_ordinary_words(self):
         for title in ("WIP: x", "feat: x (do not merge)", "[Draft] x", "draft: x"):
@@ -55,33 +59,50 @@ class Rules(unittest.TestCase):
         self.refused("lint failed", checks={"test": "success", "lint": "failed"})
         self.allowed(checks={"test": "success", "lint": "pending"})
 
+    def said(self, *statements):
+        return {"statements": [m.Statement(BOT, *s) if isinstance(s, tuple) else m.Statement(BOT, s) for s in statements]}
+
     def test_review_must_name_this_commit(self):
         self.refused("has not reviewed", statements=[])
-        self.refused("has not reviewed", statements=[(BOT, f"No major issues. Reviewed `{OLD[:10]}`", None)])
-        self.refused("has not reviewed", statements=[(BOT, "No major issues", None)])
-        self.refused("has not reviewed", statements=[(BOT, f"No major issues {SHA[:7]}", None)])
-        self.allowed(statements=[(BOT, "No major issues", SHA)])
+        for text in ("No major issues", f"No major issues. Reviewed `{OLD_SHORT}`", f"No major issues {SHA[:7]}"):
+            self.refused("not about", **self.said(text))
+        self.allowed(**self.said(("No major issues", SHA)))
 
-    def test_a_review_of_another_commit_does_not_count_for_a_commit_it_mentions(self):
-        self.refused("has not reviewed", statements=[(BOT, f"No major issues {SHA}", OLD)])
+    def test_review_that_names_another_commit_too_does_not_count(self):
+        both = f"No major issues.\nReviewed commit: `{OLD_SHORT}`. Not yet reviewed: `{SHA}`"
+        self.refused("not about", **self.said(both))
+        self.refused("not about", **self.said((both, SHA)))
+        self.refused("not about", **self.said((f"No major issues {SHA}", OLD)))
+        self.refused("not about", **self.said((f"No major issues. Reviewed {OLD_SHORT[:7]}", SHA)))
+        self.allowed(**self.said(f"No major issues, nothing effaced or defaced. {SHA}"))
+
+    def test_clean_text_must_start_a_line(self):
+        self.refused("not clean", **self.said(f'I can\'t say "No major issues" for {SHA}: it breaks login'))
+        self.allowed(**self.said(f"<!-- receipt -->\n\n  No major issues. Nice!\n\nReviewed {SHA}"))
 
     def test_only_the_reviewer_can_give_the_verdict(self):
-        self.refused("has not reviewed", statements=[("dev", f"No major issues {SHA}", None)])
-        self.refused("also opened", author=BOT)
+        self.refused("has not reviewed", statements=[m.Statement("dev", f"No major issues {SHA}")])
+        reasons = m.refusals(replace(GOOD, author=BOT), {**SETTINGS, "authors": [BOT]}, SHA)
+        self.assertEqual(reasons, [f"the reviewer {BOT} also opened the pull request"])
 
-    def test_latest_word_on_the_commit_wins(self):
-        clean, findings = (BOT, f"No major issues {SHA}", None), (BOT, "Some suggestions", SHA)
-        self.refused("not clean", statements=[clean, findings])
-        self.allowed(statements=[findings, clean])
+    def test_edited_verdict_does_not_count(self):
+        self.refused("edited", **self.said((f"No major issues {SHA}", "", True)))
+
+    def test_latest_word_wins_even_when_it_names_no_commit(self):
+        clean = f"No major issues {SHA}"
+        self.refused("not clean", **self.said(clean, ("Some suggestions", SHA)))
+        self.refused("not about", **self.said(clean, "I was wrong, do not merge."))
+        self.allowed(**self.said(("Some suggestions", SHA), clean))
+        self.allowed(statements=GOOD.statements + [m.Statement("dev", "thanks")])
 
     def test_open_discussion(self):
         self.refused("ann requested changes", changes_requested=["ann"])
         self.refused("2 unresolved", unresolved_threads=2)
 
     def test_human_only_paths(self):
-        for path in ("AGENTS.md", ".github/workflows/ci.yml"):
+        for path in ("AGENTS.md", ".github/workflows/ci.yml", ".github", "infra/a.tf", "infra"):
             self.refused("human-only", files=["src/a.py", path])
-        self.allowed(files=["docs/AGENTS.md", "x.github/a", "AGENTS.md.bak"])
+        self.allowed(files=["docs/AGENTS.md", "x.github/a", ".github2/a", "AGENTS.md.bak"])
 
     def test_every_reason_is_reported(self):
         self.assertEqual(len(m.refusals(replace(GOOD, draft=True, unresolved_threads=1), SETTINGS, SHA)), 2)
@@ -149,13 +170,17 @@ class Run(unittest.TestCase):
         self.assertIsNone(merged)
         self.assertIn("409", reasons[0])
 
+    def test_unknown_outcome_is_not_a_refusal(self):
+        with self.assertRaises(m.OutcomeUnknown):
+            self.run_with(FakeService(merge_error=m.OutcomeUnknown("timed out")))
+
     def test_unlisted_repository(self):
         service = FakeService()
         self.assertIn("no entry", self.run_with(service, "acme/other")[1][0])
         self.assertEqual(service.merges, [])
 
     def test_bad_settings_never_loosen_a_rule(self):
-        bad = {"service": "nope", "base": "", "checks": [], "reviewer": {"login": BOT, "clean": ""}, "human_only": "x"}
+        bad = {"service": "nope", "base": "", "authors": "dev", "checks": [], "reviewer": {"login": BOT, "clean": ""}, "human_only": "x"}
         for key, value in bad.items():
             self.write({"acme/billing": {**SETTINGS, key: value}})
             self.assertIn(key, self.run_with(FakeService())[1][0])
@@ -163,6 +188,9 @@ class Run(unittest.TestCase):
             del missing[key]
             self.write({"acme/billing": missing})
             self.assertIn(key, self.run_with(FakeService())[1][0])
+        for path in ("/.github/", "./AGENTS.md", "*.md", ".github/**", "docs/?.md", "[a]", "!x", "/", " AGENTS.md"):
+            self.write({"acme/billing": {**SETTINGS, "human_only": ["AGENTS.md", path]}})
+            self.assertIn("human_only", self.run_with(FakeService())[1][0], path)
         for text in ("not json", "[]", '{"acme/billing": []}'):
             self.write(text)
             self.assertIsNone(self.run_with(FakeService())[0])
@@ -180,6 +208,16 @@ class Main(unittest.TestCase):
         code, out, err, _ = self.call(["a/b", "7", SHA], (None, ["x", "y"]))
         self.assertEqual((code, out, err), (1, "", "refused: x\nrefused: y\n"))
 
+    def test_a_file_name_cannot_print_a_line_of_its_own(self):
+        _, out, err, _ = self.call(["a/b", "7", SHA], (None, [f"x\nmerged {SHA}\r\x1b[2K"]))
+        self.assertEqual((out, err.count("\n"), "\r" in err, "\x1b" in err), ("", 1, False, False))
+
+    def test_unknown_outcome_has_its_own_exit_code(self):
+        err = io.StringIO()
+        with mock.patch.object(m, "run", side_effect=m.OutcomeUnknown("x")), contextlib.redirect_stderr(err):
+            self.assertEqual(m.main(["a/b", "7", SHA]), 3)
+        self.assertEqual(err.getvalue(), "unknown: x\n")
+
     def test_bad_arguments_never_reach_the_service(self):
         for argv in ([], ["a/b", "7"], ["a/b", "7", SHA[:10]], ["a/b/c", "7", SHA], ["a/b", "x", SHA],
                      ["a/b", "7", SHA, "--admin"], ["a/b", "7\n", SHA]):
@@ -187,21 +225,33 @@ class Main(unittest.TestCase):
             self.assertEqual((code, called), (2, False), argv)
 
 
+LISTS = ("files", "reviews", "comments", "check-runs", "status", "runs", "graphql")
+
+
+def comment(text="hi", created="2", updated=None):
+    return {"created_at": created, "updated_at": updated or created, "user": {"login": BOT}, "body": text}
+
+
+def review(state, text="", at="1", commit=SHA, user="ann"):
+    return {"submitted_at": at, "user": user and {"login": user}, "body": text, "commit_id": commit, "state": state}
+
+
 class FakeGh:
-    """Answers `gh api` calls by path, and records them."""
+    """Answers `gh api` calls by path, and records them. Lists come back whole only when asked for every page."""
+    PR = {"state": "open", "draft": False, "title": "feat: x", "body": "## Summary\n\nX.", "user": {"login": "dev"},
+          "base": {"ref": "rel/1"}, "head": {"sha": SHA}, "changed_files": 2}
+
     def __init__(self, **change):
-        user = {"login": BOT}
         self.answers = {
-            "repos/a/b/pulls/7": {"state": "open", "draft": False, "title": "feat: x", "body": "## Summary\n\nX.",
-                                  "user": {"login": "dev"}, "base": {"ref": "rel/1"}, "head": {"sha": SHA},
-                                  "changed_files": 2},
+            "repos/a/b/pulls/7": self.PR,
             "repos/a/b/pulls/7/files": [[{"filename": "a"}], [{"filename": "new", "previous_filename": "old"}]],
             "repos/a/b/pulls/7/reviews": [[]],
-            "repos/a/b/issues/7/comments": [[{"created_at": "2", "user": user, "body": "hi"}]],
+            "repos/a/b/issues/7/comments": [[comment()]],
             "repos/a/b/compare/rel%2F1..." + SHA: {"behind_by": 0},
+            "repos/a/b/actions/runs": [{"total_count": 0, "workflow_runs": []}],
             f"repos/a/b/commits/{SHA}/check-runs": [{"total_count": 0, "check_runs": []}],
             f"repos/a/b/commits/{SHA}/status": [{"total_count": 0, "statuses": []}],
-            "graphql": [self.threads(True), self.threads(False)],
+            "graphql": [self.threads(True, True), self.threads(False)],
             "repos/a/b/pulls/7/merge": {"merged": True, "sha": "c" * 40}, **change}
         self.calls = []
 
@@ -210,87 +260,151 @@ class FakeGh:
         nodes = [{"isResolved": r} for r in resolved]
         return {"data": {"repository": {"pullRequest": {"reviewThreads": {"nodes": nodes}}}}}
 
-    def __call__(self, cmd, **_):
+    def __call__(self, cmd, timeout=None, **_):
         self.calls.append(cmd)
-        path = next(w for w in cmd if w == "graphql" or w.startswith("repos/")).split("?")[0]
+        assert timeout, "a call without a timeout can hang an unattended run"
+        full = next(w for w in cmd if w == "graphql" or w.startswith("repos/"))
+        path = full.split("?")[0]
         answer = self.answers[path]
+        if isinstance(answer, Exception):
+            raise answer
         if isinstance(answer, str):
             return subprocess.CompletedProcess(cmd, 1, "", answer)
+        if path.rsplit("/", 1)[-1] in LISTS:
+            assert "--slurp" in cmd
+            if "--paginate" not in cmd:
+                answer = answer[:1]
         return subprocess.CompletedProcess(cmd, 0, json.dumps(answer), "")
 
 
 class GitHubAdapter(unittest.TestCase):
-    CHECKS, STATUS = f"repos/a/b/commits/{SHA}/check-runs", f"repos/a/b/commits/{SHA}/status"
+    PR, CHECKS, STATUS = "repos/a/b/pulls/7", f"repos/a/b/commits/{SHA}/check-runs", f"repos/a/b/commits/{SHA}/status"
+    RUNS, REVIEWS = "repos/a/b/actions/runs", "repos/a/b/pulls/7/reviews"
 
     def read(self, **change):
-        with mock.patch.object(m.subprocess, "run", FakeGh(**change)):
+        self.gh = FakeGh(**change)
+        with mock.patch.object(m.subprocess, "run", self.gh):
             return m.GitHub().read("a/b", 7)
 
-    def test_reads_every_page_and_a_renamed_files_old_path(self):
+    def test_reads_the_pull_requests_own_fields(self):
         pr = self.read()
+        self.assertEqual((pr.is_open, pr.draft, pr.title, pr.body, pr.author, pr.base, pr.head, pr.contains_base_tip),
+                         (True, False, "feat: x", "## Summary\n\nX.", "dev", "rel/1", SHA, True))
+        pr = self.read(**{self.PR: {**FakeGh.PR, "state": "closed", "draft": True},
+                          "repos/a/b/compare/rel%2F1..." + SHA: {"behind_by": 1}})
+        self.assertEqual((pr.is_open, pr.draft, pr.contains_base_tip), (False, True, False))
+
+    def test_reads_every_page_and_a_renamed_files_old_path(self):
+        two = [{"total_count": 2, "statuses": [{"context": n, "state": "success"}]} for n in "xy"]
+        pr = self.read(**{self.REVIEWS: [[review("COMMENTED")], [review("CHANGES_REQUESTED")]], self.STATUS: two,
+                          "repos/a/b/issues/7/comments": [[comment()], [comment()]]})
         self.assertEqual(pr.files, ["a", "new", "old"])
         self.assertEqual(pr.unresolved_threads, 1)
-        self.assertTrue(pr.contains_base_tip)
+        self.assertEqual(pr.changes_requested, ["ann"])
+        self.assertEqual(len(pr.statements), 4)
+        self.assertEqual(pr.checks, {"x": "success", "y": "success"})
+
+    def test_asks_for_what_paging_and_check_grouping_need(self):
+        self.read()
+        words = [w for call in self.gh.calls for w in call]
+        self.assertTrue(any("pageInfo { hasNextPage endCursor }" in w and "after: $endCursor" in w for w in words))
+        self.assertTrue(any(w.startswith(self.CHECKS) and "filter=latest" in w for w in words))
+        self.assertTrue(any(w.startswith(self.RUNS) and f"head_sha={SHA}" in w for w in words))
 
     def test_incomplete_lists_are_unreadable(self):
         for change in ({"repos/a/b/pulls/7/files": [[{"filename": "a"}]]},
-                       {self.CHECKS: [{"total_count": 1, "check_runs": []}]}):
+                       {self.CHECKS: [{"total_count": 1, "check_runs": []}]},
+                       {self.RUNS: [{"total_count": 1, "workflow_runs": []}]}):
             with self.assertRaises(m.Unreadable):
                 self.read(**change)
 
     def test_failed_call_is_unreadable(self):
-        with self.assertRaisesRegex(m.Unreadable, "HTTP 502"):
-            self.read(graphql="HTTP 502")
+        for failure in ("HTTP 502", FileNotFoundError("gh"), subprocess.TimeoutExpired("gh", 60)):
+            with self.assertRaisesRegex(m.Unreadable, "GitHub call failed"):
+                self.read(graphql=failure)
 
-    def checks(self, runs, statuses=()):
-        runs = [{"id": i, "name": n, "status": s, "conclusion": c} for i, n, s, c in runs]
+    def checks(self, runs, statuses=(), workflows=()):
+        """runs: (suite, name, status, conclusion). workflows: (suite, workflow, event)."""
+        runs = [{"check_suite": {"id": i}, "name": n, "status": s, "conclusion": c} for i, n, s, c in runs]
         statuses = [{"context": n, "state": s} for n, s in statuses]
+        workflows = [{"check_suite_id": i, "workflow_id": w, "event": e} for i, w, e in workflows]
         return self.read(**{self.CHECKS: [{"total_count": len(runs), "check_runs": runs}],
+                            self.RUNS: [{"total_count": len(workflows), "workflow_runs": workflows}],
                             self.STATUS: [{"total_count": len(statuses), "statuses": statuses}]}).checks
 
-    def test_newest_run_of_a_check_wins(self):
-        done = "completed"
-        self.assertEqual(self.checks([(2, "t", done, "success"), (1, "t", done, "cancelled")]), {"t": "success"})
-        self.assertEqual(self.checks([(2, "t", "queued", None), (1, "t", done, "success")]), {"t": "pending"})
+    def test_newer_run_of_the_same_workflow_and_event_replaces_the_older(self):
+        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request")]
+        for old in ("cancelled", "failure"):
+            self.assertEqual(self.checks([(2, "t", done, "success"), (1, "t", done, old)], (), same), {"t": "success"})
+        self.assertEqual(self.checks([(2, "t", "queued", None), (1, "t", done, "success")], (), same), {"t": "pending"})
 
-    def test_unknown_results_count_as_failed(self):
-        self.assertEqual(self.checks([(1, "t", "completed", "stale")], [("s", "error")]), {"t": "failed", "s": "failed"})
+    def test_same_name_elsewhere_cannot_hide_a_failed_or_running_check(self):
+        done = "completed"
+        for elsewhere in ([(1, "ci", "push"), (2, "ci", "pull_request")], [(1, "ci", "push"), (2, "docs", "push")], []):
+            self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", done, "success")], (), elsewhere),
+                             {"t": "failed"})
+            self.assertEqual(self.checks([(1, "t", "in_progress", None), (2, "t", done, "success")], (), elsewhere),
+                             {"t": "pending"})
+        # two jobs with one name in the same run
+        self.assertEqual(self.checks([(1, "t", done, "failure"), (1, "t", done, "success")]), {"t": "failed"})
+
+    def test_results_that_are_not_success(self):
+        for conclusion, state in (("neutral", "skipped"), ("skipped", "skipped"), ("stale", "failed"), (None, "failed")):
+            self.assertEqual(self.checks([(1, "t", "completed", conclusion)]), {"t": state})
+        self.assertEqual(self.checks([], [("s", "error"), ("p", "pending")]), {"s": "failed", "p": "pending"})
 
     def test_a_status_cannot_turn_a_check_run_green(self):
         self.assertEqual(self.checks([(1, "t", "completed", "failure")], [("t", "success")]), {"t": "failed"})
         self.assertEqual(self.checks([(1, "t", "in_progress", None)], [("t", "success")]), {"t": "pending"})
         self.assertEqual(self.checks([(1, "t", "completed", "success")], [("t", "failure")]), {"t": "failed"})
 
-    def test_reviews_and_comments_are_ordered_by_time(self):
-        review = {"submitted_at": "1", "user": {"login": BOT}, "body": None, "commit_id": OLD, "state": "COMMENTED"}
-        self.assertEqual(self.read(**{"repos/a/b/pulls/7/reviews": [[review]]}).statements,
-                         [(BOT, "", OLD), (BOT, "hi", None)])
+    def test_statements_are_ordered_and_marked(self):
+        S = m.Statement
+        got = self.read(**{"repos/a/b/issues/7/comments": [[comment("late", "3", "4"), comment("mid", "2")]],
+                           self.REVIEWS: [[review("COMMENTED", "early", "1", OLD), review("DISMISSED", "gone", "5"),
+                                           review("COMMENTED", None, "6", user=None)]]}).statements
+        self.assertEqual(got, [S("ann", "early", OLD), S(BOT, "mid"), S(BOT, "late", "", True), S("ann", "", SHA),
+                               S("ghost", "", SHA)])
 
-    def test_request_for_changes_stands_until_approved_or_dismissed(self):
-        def after(*states):
-            reviews = [{"submitted_at": str(i), "user": {"login": "ann"}, "body": "", "commit_id": SHA, "state": s}
-                       for i, s in enumerate(states)]
-            return self.read(**{"repos/a/b/pulls/7/reviews": [reviews]}).changes_requested
+    def test_a_review_still_being_written_is_not_a_statement(self):
+        pending = {k: v for k, v in review("PENDING", "x").items() if k != "submitted_at"}
+        self.assertEqual(len(self.read(**{self.REVIEWS: [[pending]]}).statements), 1)
+
+    def test_request_for_changes_stands_until_that_person_approves_or_it_is_dismissed(self):
+        def after(*states, user="ann"):
+            return self.read(**{self.REVIEWS: [[review(s, user=user) for s in states]]}).changes_requested
         self.assertEqual(after("CHANGES_REQUESTED", "COMMENTED"), ["ann"])
         self.assertEqual(after("CHANGES_REQUESTED", "APPROVED"), [])
-        self.assertEqual(after("CHANGES_REQUESTED", "DISMISSED"), [])
+        self.assertEqual(after("DISMISSED"), [])
+        self.assertEqual(after("CHANGES_REQUESTED", "DISMISSED"), ["ann"])   # only the later request was dismissed
+        self.assertEqual(after("CHANGES_REQUESTED", user=None), ["ghost"])
 
-    def merge(self, answer):
-        gh = FakeGh(**{"repos/a/b/pulls/7/merge": answer})
-        with mock.patch.object(m.subprocess, "run", gh):
-            return m.GitHub().merge("a/b", 7, SHA, "feat: `x` (#7)", "@body $(x)"), gh.calls[0]
+    def merge(self, answer, pr=FakeGh.PR):
+        self.gh = FakeGh(**{"repos/a/b/pulls/7/merge": answer, self.PR: pr})
+        with mock.patch.object(m.subprocess, "run", self.gh):
+            return m.GitHub().merge("a/b", 7, SHA, "feat: `x` (#7)", "@body $(x)")
 
     def test_merge_is_a_squash_pinned_to_the_commit(self):
-        merged, call = self.merge({"merged": True, "sha": "c" * 40})
-        self.assertEqual(merged, "c" * 40)
+        self.assertEqual(self.merge({"merged": True, "sha": "c" * 40}), "c" * 40)
+        call = self.gh.calls[0]
         for word in ("PUT", f"sha={SHA}", "merge_method=squash", "commit_title=feat: `x` (#7)", "commit_message=@body $(x)"):
             self.assertIn(word, call)
         self.assertNotIn("-F", call)   # -F would read a file for a message that starts with @
 
-    def test_unconfirmed_merge_is_not_a_merge(self):
-        for answer in ({"merged": False, "message": "no"}, {}, "HTTP 409"):
+    def test_clear_refusal_by_github(self):
+        for answer in ("gh: Head branch was modified (HTTP 409)", "gh: Not mergeable (HTTP 405)"):
             with self.assertRaises(m.Unreadable):
                 self.merge(answer)
+
+    def test_lost_answer_is_looked_up_before_it_is_reported(self):
+        merged = {**FakeGh.PR, "merged": True, "merge_commit_sha": "d" * 40}
+        lost = ("gh: Bad gateway (HTTP 502)", subprocess.TimeoutExpired("gh", 60), {"merged": True}, {},
+                {"merged": False, "sha": "e" * 40})
+        for answer in lost:
+            self.assertEqual(self.merge(answer, merged), "d" * 40)
+            for pr in ({**FakeGh.PR, "merged": False}, {**merged, "head": {"sha": OLD}}, "HTTP 502"):
+                with self.assertRaises(m.OutcomeUnknown):
+                    self.merge(answer, pr)
 
 
 if __name__ == "__main__":

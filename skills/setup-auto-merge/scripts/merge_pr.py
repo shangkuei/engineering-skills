@@ -4,7 +4,9 @@
     merge-pr <owner/repo> <number> <head-sha>
 
 Prints `merged <sha>` and exits 0 only when the pull request was merged. Otherwise prints one
-`refused:` line per broken rule and exits 1. A rule that can't be read counts as broken.
+`refused:` line per broken rule and exits 1. A rule that can't be read counts as broken. When the merge
+call was sent but its result can't be learned, prints `unknown:` and exits 3: look at the pull request
+before doing anything else.
 
 Install a copy outside every checkout, with its settings in ~/.config/merge-pr.json, and keep both
 unwritable by agents: whoever can edit them can change the rules. The settings hold one entry per
@@ -13,12 +15,15 @@ repository, and a repository without an entry is refused:
     {"acme/billing": {
         "service": "github",
         "base": "main",
+        "authors": ["the login agents open pull requests with"],
         "checks": ["test"],
-        "reviewer": {"login": "chatgpt-codex-connector[bot]", "clean": "Didn't find any major issues"},
-        "human_only": ["AGENTS.md", ".github/"]}}
+        "reviewer": {"login": "chatgpt-codex-connector[bot]",
+                     "clean": "Codex Review: Didn't find any major issues"},
+        "human_only": ["AGENTS.md", ".github"]}}
 
-`human_only` holds exact paths, or folders ending in `/`. The reviewer must post from an account the
-agent doesn't use, and name the commit it reviewed.
+`human_only` holds files and folders from the repository's root, not patterns. The reviewer must post
+from an account the agent doesn't use. Its latest comment or review must have a line that starts with
+`clean`, must name the commit it reviewed and no other, and must not have been edited.
 
 The rules below know nothing about a git service. Everything service-specific is in one class with
 read() and merge(), listed in SERVICES.
@@ -29,14 +34,29 @@ import json, os, re, subprocess, sys
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
+EXIT_MERGED, EXIT_REFUSED, EXIT_USAGE, EXIT_UNKNOWN = 0, 1, 2, 3
 SETTINGS = "~/.config/merge-pr.json"
 TIMEOUT_SECONDS = 60
 MIN_SHA_PREFIX = 10   # Codex shortens the reviewed commit to 10 characters
+COMMIT_WORD = re.compile(r"\b(?=[a-f]*[0-9])[0-9a-f]{7,40}\b")   # needs a digit, so "defaced" isn't one
 BLOCKED_TITLE = re.compile(r"\bWIP\b|\bDO NOT MERGE\b|^\s*\[?DRAFT\b[\]:]", re.I)
 
 
 class Unreadable(Exception):
     """Something a rule needs could not be read, so the pull request can't be merged."""
+
+
+class OutcomeUnknown(Exception):
+    """The merge call was sent, and whether it merged can't be learned."""
+
+
+@dataclass
+class Statement:
+    """One comment or review."""
+    login: str
+    text: str
+    commit: str = ""       # the commit the service attached to it, if any
+    edited: bool = False   # anyone who can write to the repository may be able to edit another's comment
 
 
 @dataclass
@@ -53,7 +73,7 @@ class PullRequest:
     unresolved_threads: int
     files: list = field(default_factory=list)              # every changed path, plus a renamed file's old path
     checks: dict = field(default_factory=dict)             # name -> "success", "pending", "failed" or "skipped"
-    statements: list = field(default_factory=list)         # (login, text, commit or None), oldest first
+    statements: list = field(default_factory=list)         # oldest first
     changes_requested: list = field(default_factory=list)  # logins whose latest review requests changes
 
 
@@ -66,6 +86,8 @@ def state_rule(pr, settings, sha):
         yield "the pull request is a draft"
     if BLOCKED_TITLE.search(pr.title):
         yield f"the title marks it as not ready: {pr.title}"
+    if pr.author not in settings["authors"]:
+        yield f"it was opened by {pr.author}, who is not in authors"
     if pr.base != settings["base"]:
         yield f"it targets {pr.base}, not {settings['base']}"
 
@@ -87,21 +109,27 @@ def checks_rule(pr, settings, sha):
             yield f"check {name} failed"
 
 
-def names_commit(text, commit, sha):
-    if commit:
-        return commit == sha
-    return any(sha.startswith(word) for word in re.findall(rf"\b[0-9a-f]{{{MIN_SHA_PREFIX},40}}\b", text))
+def reviewed_only(statement, sha):
+    """True when the statement names `sha` as the commit it is about, and no other commit."""
+    words = COMMIT_WORD.findall(statement.text)
+    named = statement.commit == sha or any(len(w) >= MIN_SHA_PREFIX for w in words)
+    return named and statement.commit in ("", sha) and all(sha.startswith(w) for w in words)
 
 
 def review_rule(pr, settings, sha):
     login, clean = settings["reviewer"]["login"], settings["reviewer"]["clean"]
     if login == pr.author:
         yield f"the reviewer {login} also opened the pull request"
-    about_head = [text for who, text, commit in pr.statements if who == login and names_commit(text, commit, sha)]
-    if not about_head:
-        yield f"{login} has not reviewed {sha}"
-    elif clean not in about_head[-1]:   # the latest word counts, so findings after a clean review block
-        yield f"the latest review by {login} on this commit is not clean"
+    # Only its latest word counts, so anything it says after a clean verdict blocks until a new review.
+    latest = next((s for s in reversed(pr.statements) if s.login == login), None)
+    if latest is None:
+        yield f"{login} has not reviewed it"
+    elif not reviewed_only(latest, sha):
+        yield f"the latest word from {login} is not about {sha} alone; ask for a new review"
+    elif not any(line.strip().startswith(clean) for line in latest.text.splitlines()):
+        yield f"the latest review by {login} is not clean"
+    elif latest.edited:
+        yield f"the latest review by {login} was edited after it was posted; ask for a new review"
     for who in pr.changes_requested:
         yield f"{who} requested changes"
     if pr.unresolved_threads:
@@ -110,7 +138,7 @@ def review_rule(pr, settings, sha):
 
 def human_only_rule(pr, settings, sha):
     for path in sorted(set(pr.files)):
-        if any(path.startswith(p) if p.endswith("/") else path == p for p in settings["human_only"]):
+        if any(path == p.rstrip("/") or path.startswith(p.rstrip("/") + "/") for p in settings["human_only"]):
             yield f"{path} is a human-only path; a person has to merge this"
 
 
@@ -136,6 +164,7 @@ def summary_paragraph(body):
 class GitHub:
     """Reads and merges through the signed-in `gh`."""
     CHECK_STATES = {"success": "success", "neutral": "skipped", "skipped": "skipped"}
+    WORST_LAST = ("skipped", "success", "pending", "failed")
     THREADS = """query($owner: String!, $name: String!, $number: Int!, $endCursor: String) {
       repository(owner: $owner, name: $name) { pullRequest(number: $number) {
         reviewThreads(first: 100, after: $endCursor) {
@@ -180,30 +209,46 @@ class GitHub:
             changes_requested=self.changes_requested(reviews))
 
     def checks(self, root, head):
+        """Worst state of each name. Only a newer run of the same workflow and event replaces an older one, so
+        a failure in one workflow can't hide behind a same-named success in another."""
+        source = {r["check_suite_id"]: (r["workflow_id"], r["event"])
+                  for r in self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")}
+        runs = self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs")
+        newest = {}
+        for run in runs:
+            suite = run["check_suite"]["id"]
+            key = source.get(suite, suite)
+            newest[key] = max(suite, newest.get(key, suite))
+        found = [(run["name"], self.CHECK_STATES.get(run["conclusion"], "failed")
+                  if run["status"] == "completed" else "pending")
+                 for run in runs if run["check_suite"]["id"] in newest.values()]
+        found += [(s["context"], {"success": "success", "pending": "pending"}.get(s["state"], "failed"))
+                  for s in self.pages(f"{root}/commits/{head}/status", "statuses")]
         states = {}
-        # Oldest first, so the newest run of a name wins: a superseded run stays listed as cancelled.
-        for run in sorted(self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs"),
-                          key=lambda r: r["id"]):
-            done = run["status"] == "completed"
-            states[run["name"]] = self.CHECK_STATES.get(run["conclusion"], "failed") if done else "pending"
-        for status in self.pages(f"{root}/commits/{head}/status", "statuses"):
-            state = {"success": "success", "pending": "pending"}.get(status["state"], "failed")
-            if states.get(status["context"], "success") == "success":   # a status can't turn a check run green
-                states[status["context"]] = state
+        for name, state in found:
+            states[name] = max(state, states.get(name, state), key=self.WORST_LAST.index)
         return states
 
     def statements(self, comments, reviews):
-        found = [(c["created_at"], c["user"], c["body"], None) for c in comments]
-        found += [(r["submitted_at"], r["user"], r["body"], r["commit_id"]) for r in reviews if r.get("submitted_at")]
-        found.sort(key=lambda s: s[0])
-        return [(user["login"], body or "", commit) for _, user, body, commit in found if user]
+        found = [(c["created_at"], Statement(self.login(c), c["body"] or "", "", c["updated_at"] != c["created_at"]))
+                 for c in comments]
+        found += [(r["submitted_at"], Statement(
+                      self.login(r), "" if r["state"] == "DISMISSED" else r["body"] or "", r["commit_id"] or ""))
+                  for r in reviews if r["state"] != "PENDING"]
+        return [statement for _, statement in sorted(found, key=lambda f: f[0])]
+
+    @staticmethod
+    def login(item):
+        return item["user"]["login"] if item["user"] else "ghost"   # GitHub's name for a deleted account
 
     def changes_requested(self, reviews):
-        latest = {}
-        for r in reviews:   # GitHub lists them oldest first; a plain comment doesn't lift a request for changes
-            if r["user"] and r["state"] in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
-                latest[r["user"]["login"]] = r["state"]
-        return sorted(who for who, state in latest.items() if state == "CHANGES_REQUESTED")
+        asking = set()
+        for r in reviews:   # oldest first; a comment or a dismissed review changes nothing
+            if r["state"] == "CHANGES_REQUESTED":
+                asking.add(self.login(r))
+            elif r["state"] == "APPROVED":
+                asking.discard(self.login(r))
+        return sorted(asking)
 
     def unresolved_threads(self, repo, number):
         owner, name = repo.split("/")
@@ -214,11 +259,25 @@ class GitHub:
 
     def merge(self, repo, number, sha, title, message):
         """Squash-merge. GitHub refuses with 409 when the head is no longer `sha`."""
-        res = self.api("-X", "PUT", f"repos/{repo}/pulls/{number}/merge", "-f", f"sha={sha}",
-                       "-f", "merge_method=squash", "-f", f"commit_title={title}", "-f", f"commit_message={message}")
-        if res.get("merged") is not True:
-            raise Unreadable(f"GitHub did not confirm the merge: {res.get('message')}")
-        return res["sha"]
+        path = f"repos/{repo}/pulls/{number}"
+        try:
+            res = self.api("-X", "PUT", f"{path}/merge", "-f", f"sha={sha}", "-f", "merge_method=squash",
+                           "-f", f"commit_title={title}", "-f", f"commit_message={message}")
+            if res["merged"] is True:
+                return res["sha"]
+            error = f"GitHub answered {res}"
+        except (Unreadable, KeyError, TypeError, ValueError) as e:
+            error = str(e)
+        if "(HTTP 4" in error:   # GitHub looked at the request and said no
+            raise Unreadable(error)
+        # No clear answer: a timeout or a 502 can follow a merge that went through.
+        try:
+            pr = self.api(path)
+            if pr["merged"] is True and pr["head"]["sha"] == sha:
+                return pr["merge_commit_sha"]
+        except (Unreadable, KeyError, TypeError, ValueError):
+            pass
+        raise OutcomeUnknown(f"the merge call gave no clear answer ({error}); it may still have merged")
 
 
 SERVICES = {"github": GitHub}
@@ -239,13 +298,18 @@ def load_settings(path, repo):
     def texts(value):
         return isinstance(value, list) and all(text(v) for v in value)
 
+    def plain_path(value):   # a CODEOWNERS pattern would match nothing here, so refuse it
+        return not re.search(r"^\.?/|[*?\[\]!\\]|\s$|^\s", value) and value.strip("/") != ""
+
     try:
         problems = [name for name, ok in (
             ("service", settings["service"] in SERVICES),
             ("base", text(settings["base"])),
+            ("authors", texts(settings["authors"])),
             ("checks", texts(settings["checks"]) and settings["checks"] != []),
             ("reviewer", text(settings["reviewer"]["login"]) and text(settings["reviewer"]["clean"])),
-            ("human_only", texts(settings["human_only"]))) if not ok]
+            ("human_only", texts(settings["human_only"]) and all(map(plain_path, settings["human_only"]))))
+            if not ok]
     except (KeyError, TypeError) as e:
         raise Unreadable(f"the settings for {repo} are incomplete: {e}")
     if problems:
@@ -269,18 +333,27 @@ def run(repo, number, sha, settings_path, services=SERVICES):
         return None, [f"unexpected answer from the git service ({type(e).__name__}: {e})"]
 
 
+def one_line(text):
+    """No control characters: a file name with a line break must not print a line of its own."""
+    return "".join(c if c.isprintable() else "?" for c in text)
+
+
 def main(argv):
     if (len(argv) != 3 or not re.fullmatch(r"[\w.-]+/[\w.-]+", argv[0]) or not re.fullmatch(r"[1-9]\d*", argv[1])
             or not re.fullmatch(r"[0-9a-f]{40}", argv[2])):
         print("usage: merge-pr <owner/repo> <number> <full 40-character head sha>", file=sys.stderr)
-        return 2
-    merged, reasons = run(argv[0], int(argv[1]), argv[2], os.path.expanduser(SETTINGS))
+        return EXIT_USAGE
+    try:
+        merged, reasons = run(argv[0], int(argv[1]), argv[2], os.path.expanduser(SETTINGS))
+    except OutcomeUnknown as e:
+        print(one_line(f"unknown: {e}"), file=sys.stderr)
+        return EXIT_UNKNOWN
     for reason in reasons:
-        print(f"refused: {reason}", file=sys.stderr)
+        print(one_line(f"refused: {reason}"), file=sys.stderr)
     if merged is None:
-        return 1
+        return EXIT_REFUSED
     print(f"merged {merged}")
-    return 0
+    return EXIT_MERGED
 
 
 if __name__ == "__main__":

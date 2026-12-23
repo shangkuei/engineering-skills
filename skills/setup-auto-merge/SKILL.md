@@ -22,7 +22,8 @@ Nothing in the rules depends on one git service. Only the adapter inside `merge-
 **When NOT to use:**
 
 - There is no written answer yet to who may merge and what review a PR needs. Use `pr-review-and-merge-policy` first; this skill enforces that answer.
-- The policy says a human merges. Don't install this around it.
+- The policy says a human merges, or that only low-risk PRs merge without one. `merge-pr` can't judge risk; don't install it around that rule.
+- The base branch has a merge queue. The queue makes the merge, and a direct merge fails.
 - The rule isn't about merging. Use `enforce-rules-with-hooks`.
 
 ## The Process
@@ -43,6 +44,7 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 | What | Where |
 | --- | --- |
 | Merge policy, human-only paths | `AGENTS.md`, `CLAUDE.md`, `CODEOWNERS` |
+| Who opens the agents' PRs | The author login on recent PRs |
 | Check names, from a recent PR's head | `gh api repos/<owner>/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'` |
 | Service rules on the base branch | `gh api repos/<owner>/<repo>/rules/branches/<base>` |
 | Git hooks | `git config core.hooksPath`, or a hook manager's config |
@@ -51,14 +53,19 @@ For anything in Orca, read [references/orca.md](references/orca.md). Stop when a
 
 Report anything you couldn't read as unchecked.
 
-**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. `merge-pr` refuses when the reviewer opened the PR, but it can't detect every shared login. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
+`CODEOWNERS` holds patterns, and `merge-pr` takes plain paths from the repository's root. List the files each pattern covers (`git ls-files`) and turn them into files and folders: `/.github/` becomes `.github`, and a bare `AGENTS.md` means every `AGENTS.md` in the tree. A pattern such as `*.tf` can't cover files that don't exist yet, so tell the user that part stays with the service.
+
+**The reviewer needs an account of its own.** If it posts from the login the agent uses, the agent can write its own clean verdict. A separate account stops that by accident, not on purpose: someone who can write to the repository may still post a passing commit status, or edit what others wrote. `merge-pr` refuses an edited comment, and a status can't outvote a check run. With no such reviewer, tell the user that the review rule can't be enforced, and don't continue until they choose what to do.
 
 ### Step 3: Give every rule an enforcer
 
 Show this table filled in for the target. A rule nothing can enforce says "trust".
 
+`merge-pr` enforces one kind of policy: the agent merges after a separate reviewer came back clean. If the policy also wants a human approval, `merge-pr` doesn't check that. The service has to require it, in a way that binds the agent's login, or don't go on.
+
 | Rule | Main enforcer | Backed up by |
 | --- | --- | --- |
+| Opened by a listed author, not a draft, the right base | `merge-pr` | Nothing |
 | Named checks passed on this commit | `merge-pr` | Service: required checks |
 | The reviewer was clean on this exact commit | `merge-pr` | Nothing |
 | No open threads or requested changes; branch has the base tip | `merge-pr` | Service: thread resolution, up-to-date branch |
@@ -66,15 +73,15 @@ Show this table filled in for the target. A rule nothing can enforce says "trust
 | Squash, pinned to the checked commit | `merge-pr` | Service: squash only |
 | No merging around `merge-pr` | Agent deny rules | Service: the rules above apply to every merge |
 | Commit format, local tests | Git hooks | CI |
-| Review rounds ran, findings were weighed | Trust | Nothing |
+| The base branch is green; review rounds ran and findings were weighed; other gates in the policy | Trust | Nothing |
 
 - **A git hook can't block or make a merge on the server.** It covers what happens before the push.
-- **Service rules are the stronger lock wherever they exist**, because the agent can't type around them. Propose the missing ones; `pr-review-and-merge-policy` has the settings. The setup works without them, and the report then says so.
+- **Service rules are the stronger lock where they bind the agent's login.** On GitHub, admins can be exempt or on a bypass list, and an agent often works as the maintainer. Check that before you call a rule enforced. Propose the missing ones; `pr-review-and-merge-policy` has the settings. The setup works without them, and the report then says so.
 - **Don't add the service's own auto-merge as a second path.** It doesn't know the reviewer's verdict.
 
 Two rules are stricter than many written policies. If the policy disagrees, tell the user and change the policy with their yes, so the two don't contradict each other:
 
-- A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed.
+- A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed. So does anything the reviewer says after its clean verdict.
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 
 ### Step 4: Install `merge-pr`
@@ -84,10 +91,11 @@ Ask before each change on the user's machine or the service, naming the change. 
 1. Copy [scripts/merge_pr.py](scripts/merge_pr.py), resolved from this skill's directory, to a place outside every checkout, so a PR branch can't change the copy that runs:
 
    ```bash
+   mkdir -p ~/.local/bin
    install -m 555 "<absolute-skill-directory>/scripts/merge_pr.py" ~/.local/bin/merge-pr
    ```
 
-2. Write `~/.config/merge-pr.json`, one entry per repository. The script's header describes the fields. Use the check names and the reviewer's wording from Step 2, not guesses. A repository without an entry is refused.
+2. Write `~/.config/merge-pr.json`, one entry per repository. The script's header describes the fields. Use the names and wording from Step 2, not guesses: `clean` is how the line with the verdict starts. A repository without an entry is refused.
 
 3. The commit body is the first paragraph under `## Summary` in the PR description, so the PR template needs that heading.
 
@@ -102,16 +110,17 @@ Then write into the repository's merge rules that agents merge only with `merge-
 - **The session that opened the PR** runs `merge-pr` when the PR looks ready. This is the default and needs nothing more.
 - **Unattended**, an Orca bot or a schedule does. See [references/orca.md](references/orca.md).
 
-A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
+A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. An `unknown:` line means the merge may have happened: look at the PR before doing anything else. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
 
 ### Step 7: Prove it
 
 On a draft PR with a trivial change, from each agent tool, unattended if that is how it will run:
 
 1. `merge-pr` runs without a prompt and prints `refused: the pull request is a draft`.
-2. The same command for a repository that isn't allowed doesn't run.
+2. The same command for a repository with no entry merges nothing: the tool stops it, or `merge-pr` refuses it.
 3. A raw merge command is denied. Use a PR number that doesn't exist.
-4. With the user's yes, make the PR ready, let the review and checks finish, and have the agent merge it. Expect `merged <sha>`.
+4. If there are human-only paths, a draft that touches one is also refused for that path.
+5. With the user's yes, make the PR ready, let the review and checks finish, and have the agent merge it. Expect `merged <sha>`.
 
 Report the table from Step 3, each result, and what stays on trust. Always include this one: an agent signed in as someone who can merge may still find a way around `merge-pr`. A separate login with fewer rights is what closes that gap.
 
@@ -122,7 +131,7 @@ The rules, the settings, the permissions, and the hooks stay. In `merge_pr.py`, 
 - `read(repo, number)` returns a `PullRequest`. Raise `Unreadable` for anything missing or cut short; a partial answer must never look complete.
 - `merge(repo, number, sha, title, message)` squash-merges only if the head is still `sha`, and returns the new commit.
 
-Pinning exists elsewhere: GitLab's merge call takes `sha` and `squash`, and Forgejo's and Gitea's takes `head_commit_id`. Repository names with more than one slash, as in GitLab subgroups, also need the argument check in `main` widened. Test the adapter against a throwaway repository before relying on it. The checks, the reviewer, and the service rules have to be set up again on the new service.
+By their API docs, which nobody here has tried, pinning exists elsewhere: GitLab's merge call takes `sha` and `squash`, and Forgejo's and Gitea's takes `head_commit_id`. Repository names with more than one slash, as in GitLab subgroups, also need the argument check in `main` widened. Test the adapter against a throwaway repository before relying on it. The checks, the reviewer, and the service rules have to be set up again on the new service.
 
 ## Common Rationalizations
 
@@ -136,6 +145,7 @@ Pinning exists elsewhere: GitLab's merge call takes `sha` and `squash`, and Forg
 
 ## Red Flags
 
+- A `clean` wording or human-only path that no test PR ever tripped
 - An allow rule that names an interpreter, or stops at `merge-pr` without a repository
 - The command or its settings inside a checkout, or writable by the agent
 - A reviewer login that is also the agent's login
@@ -148,7 +158,7 @@ Pinning exists elsewhere: GitLab's merge call takes `sha` and `squash`, and Forg
 - [ ] A written policy lets agents merge, and it matches what `merge-pr` enforces
 - [ ] The user saw the enforcer table, with "trust" where nothing enforces a rule
 - [ ] `merge-pr` and its settings are outside every checkout
-- [ ] Each agent tool ran `merge-pr` unprompted, didn't run it for another repository, and was denied a raw merge
+- [ ] Each agent tool ran `merge-pr` unprompted, merged nothing in another repository, and was denied a raw merge
 - [ ] One bad PR was refused and one good PR merged, or the report says which wasn't tried
 - [ ] Every change to a machine, a tool, or the service had its own yes
 

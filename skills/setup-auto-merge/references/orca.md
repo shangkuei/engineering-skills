@@ -1,6 +1,6 @@
 # Auto-merge in Orca
 
-For Steps 1 and 6 of [setup-auto-merge](../SKILL.md). Check a command with `orca <command> --help` before relying on it.
+For Steps 1 and 6 of [setup-auto-merge](../SKILL.md). The commands and their behaviour come from Orca's own help and guides (`orca <command> --help`, `orca skills get orca-cli --reference automations`), read on 2026-12-23. Only the hook setting under "Hooks on every clone" was tried. Check a command before relying on it.
 
 ## Find the repositories
 
@@ -35,17 +35,18 @@ orca automations watch-pr <owner/repo>#<n> --bot <name> --for 2h --prompt '<prom
 
 It wakes once, on the first of: CI finished, a conflict, a merge, a close, a review, or a comment, or at its deadline.
 
-- **A verdict posted by another bot doesn't wake it.** Orca doesn't start rules on other bots' events. If the reviewer, such as Codex, answers after CI finished, only the deadline wakes the bot, so keep `--for` short.
+- **A verdict posted by another bot doesn't wake it.** The automations guide says another bot's or app's events never start a rule. If the reviewer, such as Codex, answers after CI finished, only the deadline wakes the bot, so keep `--for` short.
 - It is deleted after it runs, so the prompt has to say when to watch again.
 
-**A schedule**, on any git service: `orca automations create --trigger <schedule>`, with a prompt that goes through the open pull requests.
+**A schedule**, on any git service: `orca automations create --trigger <schedule>`, with a prompt that goes through the open pull requests by the logins in `authors`. `merge-pr` refuses everyone else's.
 
 Put this in either prompt:
 
 ```text
 Read the pull request's head SHA, then run exactly:
 /Users/me/.local/bin/merge-pr <owner/repo> <n> <full head sha>
-Report it as merged only if the output has a line "merged <sha>".
+Report it as merged only if it exits 0 and prints "merged <sha>".
+If it prints "unknown:", look at the pull request and report what you find; change nothing.
 Otherwise report every "refused:" line. Fix what you can on the branch. Don't merge any other
 way, and don't change merge-pr or its settings.
 If the only thing missing is a check or a review that is still running, wait and try again,
