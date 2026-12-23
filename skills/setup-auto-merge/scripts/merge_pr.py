@@ -226,8 +226,8 @@ class GitHub:
             changes_requested=self.changes_requested(reviews))
 
     def checks(self, root, head):
-        """Worst state of each name. An older result is dropped only when the same check, in the same workflow
-        and event, really ran again: a skip, or a success somewhere else, can't hide a failure."""
+        """Worst state of each name. A success counts only from the newest run of its workflow and event. Any
+        other result stays until the same check really runs again there: a skip can't hide a failure."""
         source = {r["check_suite_id"]: (r["workflow_id"], r["event"])
                   for r in self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")}
         runs = self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs")
@@ -236,11 +236,14 @@ class GitHub:
             suite = run["check_suite"]["id"]
             state = self.CHECK_STATES.get(run["conclusion"], "failed") if run["status"] == "completed" else "pending"
             results.append(((source.get(suite, suite), run["name"]), suite, state))
-        last_real = {}
+        newest, last_real = {}, {}
+        for suite, origin in [*source.items(), *((suite, key[0]) for key, suite, _ in results)]:
+            newest[origin] = max(suite, newest.get(origin, suite))
         for key, suite, state in results:
             if state != "skipped":
                 last_real[key] = max(suite, last_real.get(key, suite))
-        found = [(key[1], state) for key, suite, state in results if suite >= last_real.get(key, suite)]
+        found = [(key[1], state) for key, suite, state in results if suite >= last_real.get(key, suite)
+                 and (state != "success" or suite == newest[key[0]])]
         found += [(s["context"], {"success": "success", "pending": "pending"}.get(s["state"], "failed"))
                   for s in self.pages(f"{root}/commits/{head}/status", "statuses")]
         states = {}

@@ -8,7 +8,9 @@ Write the full path the same way in the rule and in the command: these tools mat
 
 Tested on 2026-12-23 with Claude Code 2.1.357, codex-cli 0.180.0 and agy 1.6.3 on macOS, first with a stand-in for `merge-pr`, then with real pull requests in a private GitHub repository. Tested means seen there; documented means the tool's docs say so and nobody here has tried it. Run Step 7 again after upgrading a tool.
 
-Besides `merge-pr`, each example allows `gh pr view`, so the agent can read the head SHA: `gh pr view <n> --repo <owner/repo> --json headRefOid`. That rule covers every repository the login can read, and no prefix rule can narrow it, so tell the user. A run that also lists pull requests, comments, or pushes needs a rule for each of those commands (`gh pr list`, `gh pr comment`, `git push`). Add only what its prompt asks for.
+Besides `merge-pr`, each example allows `gh pr view`, so the agent can read the head SHA: `gh pr view <n> --repo <owner/repo> --json headRefOid`. That rule covers every repository the login can read, and no prefix rule can narrow it, so tell the user. A run that also lists pull requests, comments, or pushes needs a rule for each of those commands (`gh pr list`, `gh pr comment`, `git push`), and the same sandbox exception. Add only what its prompt asks for.
+
+A `git push` rule also allows a push straight to the base branch, which skips `merge-pr` and every check. Add one only where the service blocks such pushes for the agent's login, admin bypass included. Otherwise leave pushes out.
 
 ## Claude Code
 
@@ -95,7 +97,7 @@ codex execpolicy check --rules ~/.codex/rules/merge-pr.rules /Users/me/.local/bi
 }
 ```
 
-- Tested with `agy -p` in `auto` mode: the allowed repository runs, with network access. `gh pr merge` is denied, and wrapped in `bash -c` it was refused as well.
+- Tested with `agy -p` in `auto` mode: the allowed repository runs, with network access, and a real merge went through with both allow rules. `gh pr merge` is denied, and wrapped in `bash -c` it was refused as well.
 - Tested: another repository didn't run in one test and did in a later one, where `merge-pr` refused it for having no entry. So don't count on the missing rule.
 - Tested: where agy's own sandbox can't start the shell, the command runs only when the agent asks to run it outside the sandbox (`BypassSandbox`). Say so in the prompt.
 - Tested: `agy -p` exits 0 in every one of those cases. Look for `merged <sha>`.

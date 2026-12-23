@@ -347,13 +347,22 @@ class GitHubAdapter(unittest.TestCase):
         self.assertEqual(self.checks([(2, "t", "queued", None), (1, "t", done, "success")], (), same), {"t": "pending"})
 
     def test_a_newer_run_without_the_check_does_not_replace_it(self):
-        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request"), (3, "ci", "pull_request")]
+        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request")]
         for newer in ([], [(2, "lint", done, "skipped")], [(2, "lint", done, "neutral")]):
             self.assertEqual(self.checks([(1, "lint", done, "failure"), (2, "t", done, "success"), *newer], (), same),
                              {"lint": "failed", "t": "success"})
         self.assertEqual(self.checks([(1, "t", done, "success"), (2, "t", done, "skipped")], (), same), {"t": "skipped"})
         self.assertEqual(self.checks([(1, "t", done, "failure"), (2, "t", done, "skipped"), (3, "t", done, "success")],
-                                     (), same), {"t": "success"})
+                                     (), [*same, (3, "ci", "pull_request")]), {"t": "success"})
+
+    def test_an_older_success_does_not_count_once_a_newer_run_exists(self):
+        done, same = "completed", [(1, "ci", "pull_request"), (2, "ci", "pull_request")]
+        old = [(1, "build", done, "success"), (1, "t", done, "success")]
+        self.assertEqual(self.checks([*old, (2, "build", "in_progress", None)], (), same), {"build": "pending"})
+        self.assertEqual(self.checks([*old, (2, "build", done, "success")], (), same), {"build": "success"})
+        self.assertEqual(self.checks(old, (), same), {})   # the newer run has no checks yet
+        self.assertEqual(self.checks(old, (), [(1, "ci", "pull_request"), (2, "ci", "push")]),
+                         {"build": "success", "t": "success"})
 
     def test_same_name_elsewhere_cannot_hide_a_failed_or_running_check(self):
         done = "completed"
