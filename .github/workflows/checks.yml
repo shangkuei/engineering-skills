@@ -33,6 +33,9 @@ jobs:
       - name: Unit tests (evals/routing, hooks, agent guard)
         run: python3 -m unittest discover -s evals/routing -v
 
+      - name: Unit tests (merge-pr)
+        run: python3 -m unittest discover -s skills/setup-auto-merge/scripts -v
+
       - name: Conventional commit subjects
         # Squash merge makes the PR title the commit on main, so check it with the PR's commits.
         # Values come in through env, never interpolated into the script.
