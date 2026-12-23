@@ -7,7 +7,8 @@ The sections follow the order a reviewer reads in and match what `prepare-pr` dr
 ```markdown
 ## Summary
 
-<!-- What changed and why, in the project's terms. -->
+<!-- What changed and why, in the project's terms. Open with one paragraph that
+     can stand alone: a direct squash merge uses it as the commit body. -->
 
 ## Linked issues
 
@@ -32,6 +33,7 @@ The sections follow the order a reviewer reads in and match what `prepare-pr` dr
 - [ ] One concern; no unrelated changes in the diff
 - [ ] Required checks pass on the head commit
 - [ ] Touches an owned path: owner review requested
+- [ ] Changes `AGENTS.md` or `CLAUDE.md`: instruction-file review came back clean or its findings were closed (recorded under Evidence)
 - [ ] Opened by an agent: the authoring session is not the reviewer
 ```
 

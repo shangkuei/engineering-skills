@@ -1,0 +1,66 @@
+# Re-runs the deterministic checks the local hooks run, where nobody can skip them.
+# The local hooks and scripts/agent_guard.py are fast feedback; this is the backstop.
+# The routing eval needs a signed-in Claude and stays local (.githooks/pre-push).
+name: checks
+
+on:
+  pull_request:
+    # edited: a renamed PR title is the next squash commit, so check it again.
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  # Cancel superseded PR runs only; every commit on main keeps its own result.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Shared reference copies are identical
+        run: scripts/check-shared-refs.sh
+
+      - name: Unit tests (evals/routing, hooks, agent guard)
+        run: python3 -m unittest discover -s evals/routing -v
+
+      - name: Conventional commit subjects
+        # Squash merge makes the PR title the commit on main, so check it with the PR's commits.
+        # Values come in through env, never interpolated into the script.
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          status=0
+          check() {
+            if ! python3 .githooks/commit-msg --stored "$1"; then status=1; fi
+          }
+          if [ "$EVENT" = "pull_request" ]; then
+            printf '%s\n' "$PR_TITLE" > "$RUNNER_TEMP/title"
+            echo "PR title: $PR_TITLE"
+            if ! python3 .githooks/commit-msg --title "$RUNNER_TEMP/title"; then status=1; fi
+          fi
+          if git cat-file -e "$BASE_SHA^{commit}" 2>/dev/null; then
+            # The PR's base can trail main; start from the merge base so only the PR's own commits count.
+            base=$(git merge-base "$BASE_SHA" "$HEAD_SHA")
+            for c in $(git rev-list --no-merges "$base..$HEAD_SHA"); do
+              git log -1 --format=%B "$c" > "$RUNNER_TEMP/msg"
+              echo "$(git log -1 --format='%h %s' "$c")"
+              check "$RUNNER_TEMP/msg"
+            done
+          else
+            git log -1 --format=%B "$HEAD_SHA" > "$RUNNER_TEMP/msg"
+            check "$RUNNER_TEMP/msg"
+          fi
+          exit "$status"

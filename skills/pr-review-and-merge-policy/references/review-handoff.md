@@ -21,7 +21,7 @@ A reviewer does its own review. It does not spawn further reviewers.
 
 **Check the review covered the change.** A clean result over an empty diff, or over a file list that doesn't match the `--stat`, is a failed review, not a pass. This happens when a reviewer runs in the wrong working copy or resolves a PR number against the wrong repository. Run it again from a copy that holds the branch.
 
-**A review covers its head SHA.** Record the SHA it reviewed. If new commits land, review those commits; after a rebase, review the whole range again.
+**A review covers its head SHA.** Record the SHA it reviewed. If new commits land, review those commits; after a rebase, review the whole range again, unless the rebase was clean (no conflicts, every commit patch-identical in `git range-diff`, local checks passing; see [review-loop.md](review-loop.md)).
 
 ## Receiving a review
 

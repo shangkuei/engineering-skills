@@ -80,10 +80,12 @@ update auth.ts
 
 **Format:**
 ```
-<type>: <short description>
+<type>(<scope>)!: <short description>
 
 <optional body explaining why, not what>
 ```
+
+The scope is optional: `fix(auth): reject expired refresh tokens` and `fix: reject expired refresh tokens` are both valid. `!` (or a `BREAKING CHANGE:` footer) marks a breaking change: `feat(api)!: drop the v1 endpoints`.
 
 **Types:**
 - `feat` — New feature
@@ -92,6 +94,16 @@ update auth.ts
 - `test` — Adding or updating tests
 - `docs` — Documentation only
 - `chore` — Tooling, dependencies, config
+- `perf`, `build`, `ci`, `style`, `revert` — Performance, build system, CI config, code style or formatting only, and reverting an earlier commit
+
+**The repo's rule wins, and a rule needs writing down.** Use the format the repo's rules set: `AGENTS.md` or `CLAUDE.md`, `CONTRIBUTING.md`, a `commit-msg` hook, commitlint config, or a PR-title CI check. If none sets one, check recent history (`git log --format=%s -30`): follow a format most of those 30 subjects use, and use conventional commits (above) only when it shows none. Either way, tell the user once that the repo has no written format: suggest adding it to `AGENTS.md` (`pr-review-and-merge-policy` writes it there with the PR rules) and a `commit-msg` hook (`enforce-rules-with-hooks`). A format that lives only in a skill gets followed by some sessions and not others, and the history ends up mixing `feat(api): ...` with `Add ...`.
+
+**Squash merges: the PR is the commit.** When the repo squash-merges, the PR title becomes the commit subject on the main branch, so:
+
+- Write the PR title in the commit format, as you would a commit subject. For a breaking change, put `!` in the title: the squash body replaces the branch commits, so a `BREAKING CHANGE:` footer on them doesn't reach the main branch.
+- When you merge directly, set the squash commit's title and body yourself, on the repo's head-pinned merge call. The title is the PR title followed by ` (#<n>)`, as GitHub's own default has it. The body is one paragraph saying what changed and why, usually the first paragraph of the PR's Summary. With the GitHub API: `-f commit_title="$title (#<n>)" -F commit_message=@<file>`, with `title` read from the PR (`gh api repos/{owner}/{repo}/pulls/<n> --jq .title`); with `gh pr merge --squash --match-head-commit <sha>`: `--subject` and `--body-file <file>`. Pass the body from a file: Markdown backticks typed inside a double-quoted shell argument run as commands. A merge queue takes no title or body; its commits use the repository's squash defaults.
+- Don't leave them to the host's defaults. GitHub's give a one-commit PR that commit's subject instead of the PR title, and a body that lists every commit on the branch, so the history depends on how many commits the branch had.
+- Follow the repo's rules on trailers (`Co-Authored-By`, `Signed-off-by`, session links, issue keys) in that body too, including a rule that forbids them. A custom body drops the trailers GitHub's default would carry over from the branch commits, so add back any the repo requires.
 
 ### 4. Keep Concerns Separate
 
@@ -321,7 +333,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 |---|---|
 | "I'll commit when the feature is done" | One giant commit is impossible to review, debug, or revert. Commit each slice. |
 | "The message doesn't matter" | Messages are documentation. Future you (and future agents) will need to understand what changed and why. |
-| "I'll squash it all later" | Squashing destroys the development narrative. Prefer clean incremental commits from the start. |
+| "I'll squash it all later" | Squashing local work before review destroys the development narrative. Prefer clean incremental commits from the start; a squash merge at the end is a separate matter (see Squash merges above). |
 | "Branches add overhead" | Short-lived branches are free and prevent conflicting work from colliding. Long-lived branches are the problem — merge within 1-3 days. |
 | "I'll split this change later" | Large changes are harder to review, riskier to deploy, and harder to revert. Split before submitting, not after. |
 | "I don't need a .gitignore" | Until `.env` with production secrets gets committed. Set it up immediately. |
@@ -333,6 +345,7 @@ Write the entry in the same change that makes the change, while the impact is fr
 
 - Large uncommitted changes accumulating
 - Commit messages like "fix", "update", "misc"
+- Commit subjects or PR titles in a different format from the rest of the history, or a direct squash merge that keeps the host's default title and body
 - Formatting changes mixed with behavior changes
 - No `.gitignore` in the project
 - Committing `node_modules/`, `.env`, or build artifacts
@@ -347,11 +360,16 @@ Write the entry in the same change that makes the change, while the impact is fr
 For every commit:
 
 - [ ] Commit does one logical thing
-- [ ] Message explains the why, follows type conventions
+- [ ] Message explains the why, follows the repo's written format (with none, the format most recent subjects use, else conventional commits as above, with the scope and `!` optional)
 - [ ] Tests pass before committing
 - [ ] No secrets in the diff
 - [ ] No formatting-only changes mixed with behavior changes
 - [ ] `.gitignore` covers standard exclusions
+
+For every squash merge:
+
+- [ ] The PR title follows the commit format
+- [ ] A direct merge sets the commit title (the PR title followed by ` (#<n>)`) and a one-paragraph body, with the repo's trailer rule applied
 
 For every release (anything with consumers):
 

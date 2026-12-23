@@ -6,8 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/routing_eval_hook.py",
-            "timeout": 900
+            "command": "python3 \"$CLAUDE_PROJECT_DIR\"/scripts/agent_guard.py",
+            "timeout": 30
           }
         ]
       }

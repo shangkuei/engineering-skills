@@ -26,7 +26,7 @@ The pack starts from [Addy Osmani's agent-skills](https://github.com/addyosmani/
 | Define and plan | `spec-driven-development`, `planning-and-task-breakdown`, `api-and-interface-design` |
 | Build | `incremental-implementation`, `test-driven-development`, `source-driven-development`, `frontend-ui-engineering`, `context-engineering` |
 | Verify | `debugging-and-error-recovery`, `browser-testing-with-devtools`, `accessibility-engineering`, `performance-optimization`, `security-and-hardening` |
-| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-review-and-merge-policy`, `constraint-driven-development` |
+| Review and merge | `code-review-and-quality`, `code-simplification`, `git-workflow-and-versioning`, `prepare-pr`, `pr-review-and-merge-policy`, `constraint-driven-development`, `enforce-rules-with-hooks` |
 | Operate | `ci-cd-and-automation`, `observability-and-instrumentation`, `shipping-and-launch`, `deprecation-and-migration`, `documentation-and-adrs` |
 | Meta | `using-agent-skills` (maps tasks to skills), `skill-port` (assesses an upstream skill for adoption) |
 
@@ -47,6 +47,29 @@ for f in agents/*.md; do ln -sfn "$PWD/$f" ~/.claude/agents/"$(basename "$f")"; 
 Workflow skills are self-contained, so you can link only the ones you want; shared reference files are copied into every skill that needs them. Entry skills are not: each one loads the workflow skills it wraps, and `launch` also uses the agents, so link those along with it.
 
 To use the pack in a single project instead, copy or link the folders into that project's `.claude/skills/` and `.claude/agents/`.
+
+### As a plugin (cloud sessions)
+
+Cloud sessions at claude.ai/code, and cloud threads in a Claude project, don't read `~/.claude/skills/`. They load plugins enabled on your claude.ai account instead. This repo is also a plugin marketplace, so add it there:
+
+1. Open claude.ai/customize/plugins and choose **Add > Add marketplace**.
+2. Enter `shangkuei/engineering-skills`, then add the `engineering-skills` plugin.
+3. Start a new session. Skills are namespaced as a plugin's are, for example `/engineering-skills:spec`, and so are the agents.
+
+In a terminal, on a machine that doesn't keep the symlinks, the same plugin installs with:
+
+```bash
+claude plugin marketplace add shangkuei/engineering-skills
+claude plugin install engineering-skills@engineering-skills
+```
+
+The plugin doesn't follow `main` the way the symlinks do: on claude.ai, use the marketplace's **Check for updates** or turn on **Sync automatically**; in a terminal, run `claude plugin update engineering-skills@engineering-skills`.
+
+A plugin enabled on claude.ai also syncs into terminal sessions signed in to that account, as `engineering-skills@synced`. On a machine that keeps the symlinks, turn that copy off, or every skill shows up twice:
+
+```bash
+claude plugin disable engineering-skills@synced
+```
 
 ## Usage
 

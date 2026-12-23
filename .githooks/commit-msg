@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Git commit-msg hook: the subject is a conventional commit (AGENTS.md, Git).
+
+Enable once per clone with `git config core.hooksPath .githooks`.
+"""
+import re, sys
+
+TYPES = ("feat", "fix", "docs", "chore", "refactor", "test", "perf", "build", "ci", "style", "revert")
+# Subjects git writes itself, and autosquash markers that a rebase folds away.
+GIT_WRITTEN = ("Merge ", "Revert \"", "fixup! ", "squash! ", "amend! ")
+# A PR title becomes the squash commit on main, so only GitHub's own revert title is exempt.
+TITLE_WRITTEN = ("Revert \"",)
+
+def subject(text, stored=False):
+    """The first line that isn't blank or, before git cleans the message up, a git comment. A stored message
+    is final: git keeps a leading # line from `-m`, so there it is the subject."""
+    return next((l.strip() for l in text.splitlines() if l.strip() and (stored or not l.startswith("#"))), "")
+
+def check(text, title=False, stored=False):
+    s = subject(text, stored or title)
+    if s.startswith(TITLE_WRITTEN if title else GIT_WRITTEN):
+        return None
+    if not re.match(rf"^({'|'.join(TYPES)})(\([\w./-]+\))?!?: \S", s):
+        return (f"Commit subject must be a conventional commit, as in `fix: handle an empty cart` "
+                f"(types: {', '.join(TYPES)}). Got: `{s}`")
+
+def main(argv):
+    title = "--title" in argv     # used by CI for the PR title
+    stored = "--stored" in argv   # used by CI for commits already made
+    path = [a for a in argv[1:] if a not in ("--title", "--stored")][0]
+    with open(path, encoding="utf-8") as f:
+        error = check(f.read(), title, stored)
+    if error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
