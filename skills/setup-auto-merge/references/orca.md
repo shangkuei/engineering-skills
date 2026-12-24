@@ -82,6 +82,11 @@ reason, even if they already know the refusal. Don't do this for a run they alre
 Before telling the owner about a refusal, a run, a check or a review, look for it in <notes file>.
 After telling them, add it there with its pull request, commit, reason and the current UTC date and
 time. The next runs tell from the first note for that commit and reason how long it has been waiting.
+If <reviewer> has not reviewed the current commit, and nothing on the pull request or in the notes
+shows that a review of that commit was requested, ask <reviewer> for one. Then tell the owner that you
+asked, and add that note too. Ask only once for the same pull request and commit: from then on it
+counts as a review that is still running. If you can't tell whether one was requested, don't ask, and
+report the pull request instead.
 Start your report with what is new. Put refusals the owner already knows about in one last line that
 still names each pull request and reason.
 ```
