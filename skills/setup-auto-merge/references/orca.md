@@ -81,7 +81,10 @@ waiting on the same commit <hours> ago, tell the owner, also only once, and not 
 already know is "waiting".
 Before telling the owner about a run, a check or a review, look for it in <notes file>. After telling
 them, add it there with its pull request, commit and reason.
+Start your report with what is new. Put refusals the owner already knows about in one last line.
 ```
+
+By default, a bot's scheduled run posts its report in the bot's Chat, or in the other chat or thread the schedule was created from, so the owner sees one report per run.
 
 A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there. For a schedule without a bot, use any fixed folder outside every checkout that the agent may write to. A run that can't read or write it tells the owner again, which is better than a missed message.
 
