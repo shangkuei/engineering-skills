@@ -214,7 +214,7 @@ Agent Teams is experimental. In `~/.claude/settings.json`:
 }
 ```
 
-Requires Claude Code v2.1.32 or later. The personas in this repo are picked up automatically — no team-config files to author by hand.
+Requires Claude Code v2.1.32 or later, the version that [introduced agent teams](https://code.claude.com/docs/en/changelog#2-1-32). The personas in this repo are picked up automatically — no team-config files to author by hand.
 
 ### The trigger prompt
 
