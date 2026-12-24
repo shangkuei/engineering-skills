@@ -179,7 +179,7 @@ Add each one to the project's own script so it's reproducible without an agent:
     "check:fast": "tsc --noEmit && eslint . && gitleaks dir . --redact --no-banner",
     "check:task": "npm run check:fast && vitest run --coverage",
     "check:security": "semgrep scan --config p/default --strict --json > semgrep-results.json && node scripts/quality-gate.mjs semgrep semgrep-results.json",
-    "check:a11y": "axe \"$PREVIEW_URL\" --tags wcag2a,wcag2aa,wcag21aa --stdout > axe-results.json && node scripts/quality-gate.mjs axe axe-results.json",
+    "check:a11y": "axe \"$PREVIEW_URL\" --tags wcag2a,wcag2aa,wcag21aa,wcag22aa --stdout > axe-results.json && node scripts/quality-gate.mjs axe axe-results.json",
     "check:full": "npm run check:task && npm run check:security && osv-scanner scan source -r ."
   }
 }
