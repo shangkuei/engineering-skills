@@ -87,7 +87,7 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
 
   Raise checklist:
   - [ ] The local review rounds below have ended with nothing left to fix.
-  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
+  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh`, `python3 -m unittest discover evals/routing`, and `python3 -m unittest discover -s skills/setup-auto-merge/scripts -v`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
   - [ ] When a skill's behavior changed: the `skill-creator` review ran after the last local round and is recorded in the body.
   - [ ] When `AGENTS.md` or `CLAUDE.md` changed: the instruction-file review ran after the last change to either file (a clean rebase doesn't count) and is recorded in the body.
