@@ -55,8 +55,9 @@ Otherwise report every "refused:" line. Fix failing checks and review findings o
 no other session is working on, and after pushing a fix ask <reviewer> for a new review. Leave drafts
 and not-ready titles alone. Don't resolve a thread or dismiss a review just to get past a refusal.
 When a line names unfinished runs or a rerun, don't push a fix for it: it counts as a check that is
-still running. If one of those runs is "waiting", also tell the owner now, because a person usually
-has to approve it.
+still running. To merge-pr, a required check that GitHub shows as passed is still pending until every
+run on the commit has ended. If one of those runs is "waiting", also tell the owner now, because a
+person usually has to approve it.
 When a line says a CI run ended without a result, look at that run and tell the owner how it ended.
 Don't rerun a cancelled run unless you know why it was cancelled, and don't push a commit only to
 start CI again.
@@ -76,11 +77,15 @@ For a schedule, the next run is the retry, and an extra timed run would only col
 
 ```text
 If a check or a review is still running, leave the pull request for the next run. If it was already
-waiting on the same commit <hours> ago, tell the owner, also only once, and not about a run they
-already know is "waiting".
-Before telling the owner about a run, a check or a review, look for it in <notes file>. After telling
-them, add it there with its pull request, commit and reason.
+waiting on the same commit <hours> ago, tell the owner, also only once: a wait that long is a new
+reason, even if they already know the refusal. Don't do this for a run they already know is "waiting".
+Before telling the owner about a refusal, a run, a check or a review, look for it in <notes file>.
+After telling them, add it there with its pull request, commit and reason.
+Start your report with what is new. Put refusals the owner already knows about in one last line that
+still names each pull request and reason.
 ```
+
+By default, a bot's scheduled run posts its report in the bot's Chat, or in the other chat or thread the schedule was created from, so the owner sees one report per run.
 
 A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there. For a schedule without a bot, use any fixed folder outside every checkout that the agent may write to. A run that can't read or write it tells the owner again, which is better than a missed message.
 
