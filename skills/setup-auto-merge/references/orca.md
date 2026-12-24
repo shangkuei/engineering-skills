@@ -77,8 +77,8 @@ For a schedule, the next run is the retry, and an extra timed run would only col
 
 ```text
 If a check or a review is still running, leave the pull request for the next run. If it was already
-waiting on the same commit <hours> ago, tell the owner, also only once, and not about a run they
-already know is "waiting". Waiting that long is a new reason, even if they already know the refusal.
+waiting on the same commit <hours> ago, tell the owner, also only once: a wait that long is a new
+reason, even if they already know the refusal. Don't do this for a run they already know is "waiting".
 Before telling the owner about a refusal, a run, a check or a review, look for it in <notes file>.
 After telling them, add it there with its pull request, commit and reason.
 Start your report with what is new. Put refusals the owner already knows about in one last line that
