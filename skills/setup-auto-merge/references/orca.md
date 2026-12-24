@@ -82,6 +82,6 @@ Before telling the owner any of this, look for it in <notes file>. After telling
 pull request, commit, run or review, and reason.
 ```
 
-A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there, never in a checkout. A run that can't read or write it tells the owner again, which is better than a missed message.
+A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there. For a schedule without a bot, use any fixed folder outside every checkout that the agent may write to. A run that can't read or write it tells the owner again, which is better than a missed message.
 
 The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md), including one for each other command the prompt leads to, such as `gh pr list` for a schedule. Don't count on what happens without a rule. Tested with `merge-pr` and `gh pr view` only, as noted there: Claude Code's default mode ran neither unattended without a rule, its auto mode still ran `merge-pr`, and agy ran `merge-pr` for a repository without a rule in one of two tests. Unless the service blocks direct pushes to the base branch for this login, allow no pushes and take the sentence about fixes out of the prompt.
