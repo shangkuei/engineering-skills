@@ -23,7 +23,7 @@ Accessibility is not a polish step — it's a legal requirement in many jurisdic
 
 ### Phase 1: Route New UI Work
 
-For component construction, interaction patterns, and focus-management guidance, use `../frontend-ui-engineering/SKILL.md`. Do not restate that skill here. Return to this workflow once an interface exists and needs auditing or remediation.
+For component construction, interaction patterns, and focus-management guidance, use `frontend-ui-engineering`. Do not restate that skill here. Return to this workflow once an interface exists and needs auditing or remediation.
 
 ### Phase 2: Run Automated Audit
 
@@ -114,7 +114,7 @@ Apply the accessibility checklist (`references/shared/accessibility-checklist.md
 ## See Also
 
 - `references/shared/accessibility-checklist.md` — Quick reference for WCAG 2.2 AA
-- `../frontend-ui-engineering/SKILL.md` — Building accessible components from the start
+- `frontend-ui-engineering` — Building accessible components from the start
 - The `accessibility-auditor` agent, where installed — Dedicated a11y audit persona for deep reviews
 
 ## Verification
