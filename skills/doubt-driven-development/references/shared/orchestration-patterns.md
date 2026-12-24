@@ -1,6 +1,6 @@
 # Orchestration Patterns
 
-Reference catalog of agent orchestration patterns this repo endorses, plus anti-patterns to avoid. Read this before adding a new slash command that coordinates multiple personas, or before introducing a new persona that "wraps" existing ones.
+Reference catalog of agent orchestration patterns this pack endorses, plus anti-patterns to avoid. Read this before adding a new slash command that coordinates multiple personas, or before introducing a new persona that "wraps" existing ones.
 
 The governing rule: **the user (or a slash command) is the orchestrator. Personas do not invoke other personas.** Skills are mandatory hops inside a persona's workflow.
 
@@ -37,7 +37,7 @@ A slash command that wraps one persona with the project's skills. Saves the user
 
 **Use when:** the same single-persona invocation happens repeatedly with the same setup.
 
-**Examples in this repo:** none. `/review` and `/test` run their skills in the main session and spawn no persona.
+**Examples in this pack:** none. `/review` and `/test` run their skills in the main session and spawn no persona.
 
 **Cost:** same as direct invocation. The slash command is just a saved prompt.
 
@@ -61,7 +61,7 @@ Multiple personas operate on the same input concurrently, each producing an inde
 - The merge step is small enough to stay in the main context
 - Wall-clock latency matters
 
-**Examples in this repo:** `/launch`.
+**Examples in this pack:** `/launch`.
 
 **Cost:** N parallel sub-agent contexts + one merge turn. Higher than direct invocation, but faster wall-clock and produces better reports because each sub-agent stays focused on its single perspective.
 
@@ -85,7 +85,7 @@ user runs:  /spec  →  /plan  →  /build  →  /test  →  /review  →  /laun
 
 **Use when:** the workflow has dependencies (each step needs the previous step's output) and human judgment between steps adds value.
 
-**Examples in this repo:** the entire DEFINE → PLAN → BUILD → VERIFY → REVIEW → SHIP lifecycle.
+**Examples in this pack:** the entire DEFINE → PLAN → BUILD → VERIFY → REVIEW → SHIP lifecycle.
 
 **Cost:** each step runs in the main session, plus any sub-agents its skill spawns, such as the `/launch` fan-out (Pattern 3). Free for the orchestration layer because there is no orchestrator agent.
 
@@ -134,7 +134,7 @@ Claude Code has two parallelism primitives. Pattern 3 (parallel fan-out with mer
 | Status | Stable | Experimental — requires `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1` |
 | Cost | Lower | Higher — each teammate is a separate Claude instance |
 
-**The personas in this repo work in both modes.** When spawned as subagents (e.g. by `/launch`), they report findings to the main session. When spawned as teammates (`Spawn a teammate using the security-auditor agent type…`), they can challenge each other's findings directly. The persona definition is the same; only the spawning context changes.
+**The personas in this pack work in both modes.** When spawned as subagents (e.g. by `/launch`), they report findings to the main session. When spawned as teammates (`Spawn a teammate using the security-auditor agent type…`), they can challenge each other's findings directly. The persona definition is the same; only the spawning context changes.
 
 A team can also form without anyone asking for one. With Agent Teams enabled in an interactive session, [a subagent that Claude names when spawning it from the main conversation launches as a teammate](https://code.claude.com/docs/en/agent-teams#how-claude-starts-agent-teams), unless the call is a fork or itself passes `isolation`. Claude can name subagents on its own, so a `/launch` fan-out may run as teammates. To keep it on subagents, set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `0`.
 
@@ -214,7 +214,7 @@ Agent Teams is experimental. In `~/.claude/settings.json`:
 }
 ```
 
-Requires Claude Code v2.1.32 or later, the version that [introduced agent teams](https://code.claude.com/docs/en/changelog#2-1-32). The personas in this repo are picked up automatically — no team-config files to author by hand.
+Requires Claude Code v2.1.32 or later, the version that [introduced agent teams](https://code.claude.com/docs/en/changelog#2-1-32). Once installed, the personas in this pack are picked up automatically — no team-config files to author by hand.
 
 ### The trigger prompt
 
