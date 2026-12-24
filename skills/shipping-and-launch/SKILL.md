@@ -52,7 +52,7 @@ Ship with confidence. The goal is not just to deploy — it's to deploy safely, 
 
 - [ ] Keyboard navigation works for all interactive elements
 - [ ] Screen reader can convey page content and structure
-- [ ] Color contrast meets WCAG 2.1 AA (4.5:1 for text)
+- [ ] Color contrast meets WCAG 2.2 AA (4.5:1 for text)
 - [ ] Focus management correct for modals and dynamic content
 - [ ] Error messages are descriptive and associated with form fields
 - [ ] No accessibility warnings in axe-core or Lighthouse
