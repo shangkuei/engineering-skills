@@ -601,6 +601,13 @@ class UnfinishedRuns(unittest.TestCase):
             for checks in (started, {}):   # a run that has just been queued has no checks yet
                 self.assertEqual(self.lines([failed, ("pull_request", status, checks)]), expect)
 
+    def test_two_failures_with_one_name_list_every_rerun_once(self):
+        push, pull = "push", "pull_request"
+        self.assertEqual(self.lines([
+            (push, "completed", {"test": self.FAILED}), (pull, "completed", {"test": self.FAILED}),
+            (push, "queued", {}), (push, "in_progress", {}), (pull, "queued", {}), (pull, "waiting", {})]),
+            ["refused: required check test is failed; a rerun has not finished: CI (queued), CI (in_progress), CI (waiting)"])
+
     def test_a_failure_that_no_rerun_can_replace_does_not_mention_one(self):
         plain, failed = "refused: required check test is failed", ("pull_request", "completed", {"test": self.FAILED})
         for other in (("push", "queued", {}), ("pull_request", "queued", {}, "Deploy"),
