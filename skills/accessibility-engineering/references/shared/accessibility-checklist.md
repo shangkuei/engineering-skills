@@ -97,8 +97,8 @@ Quick reference for WCAG 2.2 AA conformance. Use `frontend-ui-engineering` while
 <!-- Alert messages -->
 <div role="alert">Error: Title is required</div>
 
-<!-- Modal dialogs -->
-<dialog aria-modal="true" aria-labelledby="dialog-title">
+<!-- Modal dialogs: open with showModal(), which implies aria-modal="true"; the open attribute is not modal -->
+<dialog aria-labelledby="dialog-title">
   <h2 id="dialog-title">Confirm Delete</h2>
   ...
 </dialog>
