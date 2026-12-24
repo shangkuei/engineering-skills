@@ -558,6 +558,14 @@ class UnfinishedRuns(unittest.TestCase):
         self.refused("required check test is failed", [push, ("pull_request", "completed", {"test": self.FAILED})],
                      earlier=[push, ("pull_request", "in_progress", {})], until=("/actions/runs", "/check-runs"))
 
+    def test_a_run_that_fails_right_after_the_checks_were_read_still_counts_as_unfinished(self):
+        # The checks hold no failure yet. Reading the runs again now would pair them with "all finished" and merge.
+        push = ("push", "completed", {"test": self.OK})
+        code, err = self.merge_pr([push, ("pull_request", "completed", {"test": self.FAILED})],
+                                  earlier=[push, ("pull_request", "in_progress", {})], until=("/check-runs",))
+        self.assertEqual((code, err), (1, "refused: required check test is pending; "
+                                          "unfinished CI runs on this commit: CI (in_progress)\n"))
+
     def test_merges_once_every_run_is_finished(self):
         green = {"build": self.OK, "test": self.OK}
         self.assertEqual(self.merge_pr([("push", "completed", green), ("pull_request", "completed", green),
