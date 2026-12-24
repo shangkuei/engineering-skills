@@ -58,6 +58,14 @@ scripts/check-shared-refs.sh
 ```
 
 ```bash
+python3 -m unittest discover -s evals/routing -v
+```
+
+```bash
+python3 -m unittest discover -s skills/setup-auto-merge/scripts -v
+```
+
+```bash
 python3 evals/routing/route_eval.py evals/routing/stress-test-trio.json results.json 2 <model-id>
 ```
 
