@@ -13,7 +13,7 @@ SETTINGS = {"service": "fake", "base": "main", "authors": ["dev"], "checks": ["t
             "reviewer": {"login": BOT, "clean": "No major issues"}, "human_only": ["AGENTS.md", "*.tf", "/.github/", "/infra", "docs/adr", "secrets/"]}
 GOOD = m.PullRequest(
     is_open=True, draft=False, title="feat: add export", body="## Summary\n\nAdds export.\n\nMore.\n", author="dev",
-    base="main", head=SHA, contains_base_tip=True, runs_unfinished=False, unresolved_threads=0, files=["src/a.py"],
+    base="main", head=SHA, contains_base_tip=True, unfinished_runs=[], unresolved_threads=0, files=["src/a.py"],
     checks={"test": "success", "docs": "skipped"}, statements=[m.Statement(BOT, f"No major issues. Reviewed `{SHA[:10]}`")])
 
 
@@ -61,8 +61,20 @@ class Rules(unittest.TestCase):
 
     def test_a_required_check_is_not_done_while_a_run_is_unfinished(self):
         for checks in ({"test": "success"}, {}):   # the unfinished run may still bring its own `test`
-            self.refused("required check test is pending", checks=checks, runs_unfinished=True)
-        self.refused("test is failed", checks={"test": "failed"}, runs_unfinished=True)
+            self.refused("required check test is pending", checks=checks, unfinished_runs=["CI (queued)"])
+        self.refused("test is failed", checks={"test": "failed"}, unfinished_runs=["CI (queued)"])
+
+    def test_a_pending_check_names_the_unfinished_runs(self):
+        for checks in ({"test": "success"}, {}, {"test": "pending"}):
+            self.refused("test is pending; unfinished CI runs on this commit: CI (in_progress), Deploy (waiting)",
+                         checks=checks, unfinished_runs=["CI (in_progress)", "Deploy (waiting)"])
+
+    def test_a_failed_check_names_the_rerun_that_may_replace_it(self):
+        again = {"unfinished_runs": ["CI (queued)"], "reruns": {"test": ["CI (queued)"], "lint": ["CI (queued)"]}}
+        self.refused("required check test is failed; a rerun has not finished: CI (queued)",
+                     checks={"test": "failed"}, **again)
+        reasons = m.refusals(replace(GOOD, checks={"test": "success", "lint": "failed"}, **again), SETTINGS, SHA)
+        self.assertIn("check lint failed; a rerun has not finished: CI (queued)", reasons)
 
     def said(self, *statements):
         return {"statements": [m.Statement(BOT, *s) if isinstance(s, tuple) else m.Statement(BOT, s) for s in statements]}
@@ -474,10 +486,10 @@ class UnfinishedRuns(unittest.TestCase):
     OK, FAILED, RUNNING, QUEUED = ("completed", "success"), ("completed", "failure"), ("in_progress", None), ("queued", None)
 
     def answers(self, workflows, statuses):
-        flows = [{"check_suite_id": i, "workflow_id": "ci", "event": event, "status": status}
-                 for i, (event, status, _) in enumerate(workflows)]
+        flows = [{"check_suite_id": i, "workflow_id": (*name, "CI")[0], "name": (*name, "CI")[0], "event": event,
+                  "status": status} for i, (event, status, _, *name) in enumerate(workflows)]
         runs = [{"check_suite": {"id": i}, "name": name, "status": status, "conclusion": conclusion}
-                for i, (_, _, checks) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
+                for i, (_, _, checks, *_) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
         return {
             "repos/a/b/actions/runs": [{"total_count": len(flows), "workflow_runs": flows}],
             f"repos/a/b/commits/{SHA}/check-runs": [{"total_count": len(runs), "check_runs": runs}],
@@ -486,7 +498,7 @@ class UnfinishedRuns(unittest.TestCase):
             "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]}
 
     def merge_pr(self, workflows, statuses=(), earlier=None, until=()):
-        """workflows: (event, status, {check: (status, conclusion)}), as listed; a later one has a higher suite number.
+        """workflows: (event, status, {check: (status, conclusion)}[, workflow]), as listed; a later one has a higher suite number.
         earlier: what GitHub shows instead, until a call with one of `until` in its path was answered.
         Returns (exit code, stderr)."""
         gh = FakeGh(**self.answers(workflows if earlier is None else earlier, statuses))
@@ -559,6 +571,53 @@ class UnfinishedRuns(unittest.TestCase):
             # rerun in place: GitHub lists only the new attempt, so nothing shows that lint had failed
             self.refused("required check test is pending", [("pull_request", status, {"test": self.OK, "lint": (status, None)})])
         self.assertEqual(self.merge_pr([failed, ("pull_request", "completed", {"test": self.OK, "lint": self.OK})]), (0, ""))
+
+    def lines(self, *args):
+        code, err = self.merge_pr(*args)
+        self.assertEqual(code, 1)
+        return err.splitlines()
+
+    def test_the_refusal_tells_a_run_that_waits_for_a_person_from_one_that_is_running(self):
+        green = ("pull_request", "completed", {"test": self.OK})
+        said = "refused: required check test is pending; unfinished CI runs on this commit: "
+        self.assertEqual(self.lines([green, ("push", "in_progress", {})]), [said + "CI (in_progress)"])
+        self.assertEqual(self.lines([green, ("push", "waiting", {}, "Deploy")]), [said + "Deploy (waiting)"])
+        self.assertEqual(self.lines([green, ("push", "waiting", {}, "Deploy"), ("push", "queued", {}),
+                                     ("pull_request", "queued", {})]), [said + "Deploy (waiting), CI (queued)"])
+
+    def test_a_run_without_a_name_is_still_an_unfinished_run(self):
+        run = {"check_suite_id": 1, "workflow_id": 5, "event": "push", "status": "queued"}
+        for more, expect in (({}, "unnamed"), ({"name": None, "path": ".github/workflows/x.yml"}, ".github/workflows/x.yml")):
+            gh = FakeGh(**{"repos/a/b/actions/runs": [{"total_count": 1, "workflow_runs": [{**run, **more}]}]})
+            with mock.patch.object(m.subprocess, "run", gh):
+                self.assertEqual(m.GitHub().read("a/b", 7).unfinished_runs, [f"{expect} (queued)"])
+
+    def test_a_failure_that_is_being_rerun_says_so(self):
+        failed = ("pull_request", "completed", {"test": self.FAILED, "lint": self.FAILED})
+        for status in ("queued", "in_progress"):
+            expect = [f"refused: {check}; a rerun has not finished: CI ({status})"
+                      for check in ("required check test is failed", "check lint failed")]
+            started = {"test": (status, None), "lint": (status, None)}
+            for checks in (started, {}):   # a run that has just been queued has no checks yet
+                self.assertEqual(self.lines([failed, ("pull_request", status, checks)]), expect)
+
+    def test_two_failures_with_one_name_list_every_rerun_once(self):
+        push, pull = "push", "pull_request"
+        self.assertEqual(self.lines([
+            (push, "completed", {"test": self.FAILED}), (pull, "completed", {"test": self.FAILED}),
+            (push, "queued", {}), (push, "in_progress", {}), (pull, "queued", {}), (pull, "waiting", {})]),
+            ["refused: required check test is failed; a rerun has not finished: CI (queued), CI (in_progress), CI (waiting)"])
+
+    def test_a_failure_that_no_rerun_can_replace_does_not_mention_one(self):
+        plain, failed = "refused: required check test is failed", ("pull_request", "completed", {"test": self.FAILED})
+        for other in (("push", "queued", {}), ("pull_request", "queued", {}, "Deploy"),
+                      ("pull_request", "in_progress", {"test": ("completed", "skipped")}),
+                      ("pull_request", "in_progress", {"test": self.FAILED})):
+            self.assertEqual(self.lines([failed, other]), [plain])
+        self.assertEqual(self.lines([("pull_request", "queued", {}), failed]), [plain])   # the older one is still going
+        # one of two failures with this name is not being rerun, so waiting is not enough
+        self.assertEqual(self.lines([("push", "completed", {"test": self.FAILED}), failed, ("push", "queued", {})]), [plain])
+        self.assertEqual(self.lines([failed, ("pull_request", "queued", {})], [("test", "failure")]), [plain])
 
 
 if __name__ == "__main__":

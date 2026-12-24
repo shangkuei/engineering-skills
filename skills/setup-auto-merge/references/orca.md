@@ -54,6 +54,9 @@ If it prints "unknown:", look at the pull request and report what you find; chan
 Otherwise report every "refused:" line. Fix failing checks and review findings only on a branch
 no other session is working on, and after pushing a fix ask <reviewer> for a new review. Leave drafts
 and not-ready titles alone. Don't resolve a thread or dismiss a review just to get past a refusal.
+When a line names unfinished runs or a rerun, don't push a fix for it: it counts as a check that is
+still running. If one of those runs is "waiting", also tell the owner now, because a person usually
+has to approve it.
 Don't merge any other way, and don't change merge-pr or its settings.
 
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
