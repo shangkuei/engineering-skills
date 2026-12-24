@@ -99,7 +99,7 @@ Ask before each change on the user's machine or the service, naming the change. 
    install -m 555 "<absolute-skill-directory>/scripts/merge_pr.py" ~/.local/bin/merge-pr
    ```
 
-   **After the script changes, install it again.** The installed file is a copy, so updating this skill or editing the script doesn't change it. Run the same commands on every machine that has `merge-pr`, with the same yes from the user. The settings file stays as it is.
+   **After the script changes, install it again.** The installed file is a copy, so updating this skill or editing the script doesn't change it. Ask the user again first, then run the same commands on every machine that has `merge-pr`. The settings file stays as it is.
 
 2. Write `~/.config/merge-pr.json`, one entry per repository. The script's header describes the fields. Use the names and wording from Step 2, not guesses: `clean` is how the line with the verdict starts. A repository without an entry is refused.
 
@@ -118,7 +118,7 @@ Then write into the repository's merge rules that agents merge only with `merge-
 
 A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. Fixing means the work behind it: marking a draft ready, renaming a not-ready title, resolving a thread, or dismissing a review just to get past the refusal is a bypass. An `unknown:` line means the merge may have happened: look at the PR before doing anything else. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
 
-When the line names unfinished runs or a rerun, don't push a fix for it; the run has to end first. The word in brackets is the status GitHub reports: `queued` and `in_progress` normally end by themselves, while `waiting` usually means a person has to approve a deployment, so tell the user.
+When the line names unfinished runs or a rerun, don't push a fix for it; the run has to end first. The word in brackets is the status GitHub reports: `waiting` usually means a person has to approve a deployment, so tell the user now. With any other status, such as `queued` or `in_progress`, wait: the run is still going. A failed line that names no rerun doesn't prove that none is under way: GitHub may still be showing the old result.
 
 ### Step 7: Prove it
 
