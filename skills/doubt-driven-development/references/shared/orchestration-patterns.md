@@ -136,6 +136,8 @@ Claude Code has two parallelism primitives. Pattern 3 (parallel fan-out with mer
 
 **The personas in this repo work in both modes.** When spawned as subagents (e.g. by `/launch`), they report findings to the main session. When spawned as teammates (`Spawn a teammate using the security-auditor agent type…`), they can challenge each other's findings directly. The persona definition is the same; only the spawning context changes.
 
+A team can also form without anyone asking for one. With Agent Teams enabled in an interactive session, [a subagent that Claude names when spawning it from the main conversation launches as a teammate](https://code.claude.com/docs/en/agent-teams#how-claude-starts-agent-teams), unless the call is a fork or itself passes `isolation`. Claude can name subagents on its own, so a `/launch` fan-out may run as teammates. To keep it on subagents, set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `0`.
+
 One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are honored when it runs as a subagent (except `mcpServers` in a plugin agent, see below), but not always when it runs as a teammate. `skills` is **ignored for every teammate**. `mcpServers` is **ignored for an in-process teammate** (the default display mode) and applied for a split-pane one under the same rules as for a subagent, so a plugin agent's is still ignored. Where a field is ignored, the teammate loads skills or MCP servers from your project and user settings. If a persona depends on a specific skill or MCP server being loaded, configure it at the session level so it's available in both modes.
 
 ### Platform-enforced rules
@@ -212,7 +214,7 @@ Agent Teams is experimental. In `~/.claude/settings.json`:
 }
 ```
 
-Requires Claude Code v2.1.32 or later. The personas in this repo are picked up automatically — no team-config files to author by hand.
+Requires Claude Code v2.1.32 or later, the version that [introduced agent teams](https://code.claude.com/docs/en/changelog#2-1-32). The personas in this repo are picked up automatically — no team-config files to author by hand.
 
 ### The trigger prompt
 

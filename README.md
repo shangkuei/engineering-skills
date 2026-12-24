@@ -82,6 +82,8 @@ Type an entry skill as a slash command, for example `/spec`, `/plan`, or `/build
 | Command | What it checks |
 | --- | --- |
 | `scripts/check-shared-refs.sh` | Copies of each shared reference file are identical across skills. |
+| `python3 -m unittest discover -s evals/routing -v` | Unit tests for the routing eval, the git hooks, and the agent guard pass. |
+| `python3 -m unittest discover -s skills/setup-auto-merge/scripts -v` | Unit tests for `merge-pr` pass. |
 | `python3 evals/routing/route_eval.py ...` | Which skill `claude -p` picks first for a set of prompts. See [evals/routing](evals/routing/README.md). |
 
 The routing eval calls the Claude API, so it needs the `claude` CLI signed in.
