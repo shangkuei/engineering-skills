@@ -68,7 +68,8 @@ Don't merge any other way, and don't change merge-pr or its settings.
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
 you pushed a fix, create one timed run for <minutes> later with this same prompt and the attempt
 number raised by one. Add to that prompt what the owner was already told: run, commit and reason.
-On the last attempt, set nothing and tell the owner.
+On the last attempt, set nothing and tell the owner that you stopped trying and why, even if they
+already know the reason.
 ```
 
 For a schedule, the next run is the retry, and an extra timed run would only collide with it:
