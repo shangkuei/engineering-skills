@@ -29,7 +29,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 
 ## Enforced rules
 
-These rules are checked by hooks, and the ones marked CI again by `.github/workflows/checks.yml`. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
+These rules are checked by hooks, by CI (`.github/workflows/checks.yml`), or by both; the Layer column says which. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
