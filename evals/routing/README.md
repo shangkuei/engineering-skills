@@ -38,7 +38,7 @@ For agents, `scripts/agent_guard.py` (wired for Claude Code, Codex, and Antigrav
 
 The eval needs the `claude` CLI, signed in, with network access to the Claude API. Where it is missing, a push that changes a trigger is blocked with a message saying so; push that change from a machine that can run the eval. Pushes without a trigger change are unaffected. Set `ROUTING_EVAL_MODEL` to change the model from `sonnet`.
 
-Unit tests for the deterministic parts and for the hooks: `python3 -m unittest discover evals/routing`.
+Unit tests for the deterministic parts and for the hooks: `python3 -m unittest discover -s evals/routing -v`.
 
 ## review-audit.json
 

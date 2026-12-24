@@ -76,7 +76,7 @@ Task 4: User can view task list (query + API + UI for list view)
 
 Each vertical slice delivers working, testable functionality. Give it a verification step that demonstrates the complete path and record only the dependencies that genuinely block it.
 
-For a wide mechanical refactor where the old interface or schema prevents green migration batches, use [deprecation-and-migration](../deprecation-and-migration/SKILL.md) to plan an expand–contract sequence:
+For a wide mechanical refactor where the old interface or schema prevents green migration batches, use `deprecation-and-migration` to plan an expand–contract sequence:
 
 1. Expand the interface or schema so both forms work.
 2. Migrate callers in independently verifiable batches. Each batch depends on the expansion and any other batch it truly needs.
