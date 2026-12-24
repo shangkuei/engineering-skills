@@ -78,8 +78,8 @@ For a schedule, the next run is the retry, and an extra timed run would only col
 If a check or a review is still running, leave the pull request for the next run. If it was already
 waiting on the same commit <hours> ago, tell the owner, also only once, and not about a run they
 already know is "waiting".
-Before telling the owner any of this, look for it in <notes file>. After telling them, add it there:
-pull request, commit, run or review, and reason.
+Before telling the owner about a run, a check or a review, look for it in <notes file>. After telling
+them, add it there with its pull request, commit and reason.
 ```
 
 A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there. For a schedule without a bot, use any fixed folder outside every checkout that the agent may write to. A run that can't read or write it tells the owner again, which is better than a missed message.
