@@ -83,11 +83,12 @@ Before telling the owner about a refusal, a run, a check or a review, look for i
 After telling them, add it there with its pull request, commit, reason and the current UTC date and
 time. The next runs tell from the first note for that commit and reason how long it has been waiting.
 Except on drafts and not-ready titles, if <reviewer> has not reviewed the current commit, read the pull
-request's description, comments and reviews. If nothing there or in the notes shows that a review of
-that commit was requested or starts by itself, ask <reviewer> for one. Then tell the owner that you
-asked, and add that note too; having asked is a new reason, so the wait counts from this note. Ask only
-once for the same pull request and commit: from then on it counts as a review that is still running. If
-you can't tell whether one was requested, don't ask, and report the pull request instead.
+request's description, comments, reviews, requested reviewers and reactions. If nothing there or in the
+notes shows that a review of that commit was requested or starts by itself, ask <reviewer> for one. Then
+tell the owner that you asked, and add that note too; having asked is a new reason, so the wait counts
+from this note. Ask only once for the same pull request and commit: from then on it counts as a review
+that is still running. If you can't tell whether one was requested, don't ask, and report the pull
+request instead.
 Start your report with what is new. Put refusals the owner already knows about in one last line that
 still names each pull request and reason.
 ```
