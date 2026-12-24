@@ -219,8 +219,9 @@ For menus, dialogs, tabs, listboxes and comboboxes, follow the [WAI-ARIA APG pat
 
 ```tsx
 // Move focus when content changes
-function Dialog({ isOpen, onClose }: DialogProps) {
+function Dialog({ isOpen, onClose, title }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
 
   // showModal() moves focus into the dialog and keeps it off the page behind; the open attribute doesn't
   useEffect(() => {
@@ -231,7 +232,8 @@ function Dialog({ isOpen, onClose }: DialogProps) {
 
   // onClose runs on every close: Esc, the button, or isOpen turning false
   return (
-    <dialog ref={dialogRef} onClose={onClose}>
+    <dialog ref={dialogRef} onClose={onClose} aria-labelledby={titleId}>
+      <h2 id={titleId}>{title}</h2>
       <button onClick={() => dialogRef.current?.close()}>Close</button>
       {/* dialog content */}
     </dialog>
