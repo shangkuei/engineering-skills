@@ -60,18 +60,27 @@ has to approve it.
 When a line says a CI run ended without a result, look at that run and tell the owner how it ended.
 Don't rerun a cancelled run unless you know why it was cancelled, and don't push a commit only to
 start CI again.
+Tell the owner about a "waiting" run or a run without a result only once for the same pull request,
+commit, run and reason. A new commit, another run or another reason is news. If you can't tell
+whether the owner already knows, tell them.
 Don't merge any other way, and don't change merge-pr or its settings.
 
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
 you pushed a fix, create one timed run for <minutes> later with this same prompt and the attempt
-number raised by one. On the last attempt, set nothing and tell the owner.
+number raised by one. Add to that prompt what the owner was already told: run, commit and reason.
+On the last attempt, set nothing and tell the owner.
 ```
 
 For a schedule, the next run is the retry, and an extra timed run would only collide with it:
 
 ```text
 If a check or a review is still running, leave the pull request for the next run. If it was already
-waiting on the same commit <hours> ago, tell the owner.
+waiting on the same commit <hours> ago, tell the owner, also only once, and not about a run they
+already know is "waiting".
+Before telling the owner any of this, look for it in <notes file>. After telling them, add it there:
+pull request, commit, run or review, and reason.
 ```
+
+A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there, never in a checkout. A run that can't read or write it tells the owner again, which is better than a missed message.
 
 The run uses the bot's or automation's agent, so that tool needs the permissions from [agent-permissions.md](agent-permissions.md), including one for each other command the prompt leads to, such as `gh pr list` for a schedule. Don't count on what happens without a rule. Tested with `merge-pr` and `gh pr view` only, as noted there: Claude Code's default mode ran neither unattended without a rule, its auto mode still ran `merge-pr`, and agy ran `merge-pr` for a repository without a rule in one of two tests. Unless the service blocks direct pushes to the base branch for this login, allow no pushes and take the sentence about fixes out of the prompt.
