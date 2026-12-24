@@ -57,6 +57,9 @@ and not-ready titles alone. Don't resolve a thread or dismiss a review just to g
 When a line names unfinished runs or a rerun, don't push a fix for it: it counts as a check that is
 still running. If one of those runs is "waiting", also tell the owner now, because a person usually
 has to approve it.
+When a line says a CI run ended without a result, look at that run and tell the owner how it ended.
+Don't rerun a cancelled run unless you know why it was cancelled, and don't push a commit only to
+start CI again.
 Don't merge any other way, and don't change merge-pr or its settings.
 
 This is attempt 1 of <k>. If the only thing missing is a check or a review that is still running, or
