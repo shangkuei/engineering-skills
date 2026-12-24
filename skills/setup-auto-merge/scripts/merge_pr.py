@@ -79,10 +79,11 @@ class PullRequest:
     base: str
     head: str
     contains_base_tip: bool
-    runs_unfinished: bool  # a CI run on the head is queued or running, so checks may still be added or change
+    unfinished_runs: list  # "name (status)" of each CI run on the head that has not ended: checks may still change
     unresolved_threads: int
     files: list = field(default_factory=list)              # every changed path, plus a renamed file's old path
     checks: dict = field(default_factory=dict)             # name -> "success", "pending", "failed" or "skipped"
+    reruns: dict = field(default_factory=dict)             # failed check -> the unfinished runs that may replace it
     statements: list = field(default_factory=list)         # oldest first
     changes_requested: list = field(default_factory=list)  # logins whose latest review requests changes
 
@@ -110,15 +111,18 @@ def head_rule(pr, settings, sha):
 
 
 def checks_rule(pr, settings, sha):
+    def rerun(name):
+        return f"; a rerun has not finished: {', '.join(pr.reruns[name])}" if name in pr.reruns else ""
+
     for name in settings["checks"]:
         state = pr.checks.get(name, "missing")
-        if pr.runs_unfinished and state in ("success", "missing"):
-            state = "pending: a CI run on this commit has not finished"
+        if pr.unfinished_runs and state in ("success", "missing", "pending"):
+            state = f"pending; unfinished CI runs on this commit: {', '.join(pr.unfinished_runs)}"
         if state != "success":
-            yield f"required check {name} is {state}"
+            yield f"required check {name} is {state}{rerun(name)}"
     for name, state in sorted(pr.checks.items()):
         if state == "failed" and name not in settings["checks"]:
-            yield f"check {name} failed"
+            yield f"check {name} failed{rerun(name)}"
 
 
 def reviewed_only(statement, sha):
@@ -226,22 +230,28 @@ class GitHub:
         # Right before the check runs: a run that starts between the two reads is missed. Never after them: a run
         # that fails in between would count as finished, with its failed check not in the list.
         workflow_runs = self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")
-        checks = self.checks(root, head, workflow_runs)
+        checks, reruns = self.checks(root, head, workflow_runs)
         return PullRequest(
             is_open=pr["state"] == "open", draft=pr["draft"], title=pr["title"], body=pr["body"] or "",
             author=pr["user"]["login"], base=base, head=head,
             contains_base_tip=comparison["behind_by"] == 0,
-            runs_unfinished=any(r["status"] != "completed" for r in workflow_runs),
+            unfinished_runs=self.unfinished(workflow_runs),
             unresolved_threads=unresolved_threads,
             files=[f[k] for f in files for k in ("filename", "previous_filename") if f.get(k)],
-            checks=checks,
+            checks=checks, reruns=reruns,
             statements=self.statements(self.pages(f"{root}/issues/{number}/comments"), reviews),
             changes_requested=self.changes_requested(reviews))
 
+    @staticmethod
+    def unfinished(workflow_runs):
+        """`name (status)` of each run that has not ended, once each. GitHub allows a run without a name."""
+        return list(dict.fromkeys(f"{r.get('name') or r.get('path') or 'unnamed'} ({r['status']})"
+                                  for r in workflow_runs if r["status"] != "completed"))
+
     def checks(self, root, head, workflow_runs):
-        """Worst state of each name. A success counts only from the newest run of its workflow and event. Any
-        other result stays until the same check succeeds or fails again there: a skip or a rerun that is still
-        going can't hide a failure."""
+        """Worst state of each name, and the reruns that may replace a failed one. A success counts only from the
+        newest run of its workflow and event. Any other result stays until the same check succeeds or fails again
+        there: a skip or a rerun that is still going can't hide a failure."""
         source = {r["check_suite_id"]: (r["workflow_id"], r["event"]) for r in workflow_runs}
         runs = self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs")
         results = []
@@ -255,14 +265,24 @@ class GitHub:
         for key, suite, state in results:
             if state in ("success", "failed"):
                 last_finished[key] = max(suite, last_finished.get(key, suite))
-        found = [(key[1], state) for key, suite, state in results if suite >= last_finished.get(key, suite)
+        finished = {(key, suite) for key, suite, state in results if state != "pending"}
+
+        def rerun(key, suite):   # only for the refusal's text
+            return self.unfinished([r for r in workflow_runs if source[r["check_suite_id"]] == key[0]
+                                    and r["check_suite_id"] > suite and (key, r["check_suite_id"]) not in finished])
+
+        found = [(key[1], state, rerun(key, suite) if state == "failed" else [])
+                 for key, suite, state in results if suite >= last_finished.get(key, suite)
                  and (state != "success" or suite == newest[key[0]])]
-        found += [(s["context"], {"success": "success", "pending": "pending"}.get(s["state"], "failed"))
+        found += [(s["context"], {"success": "success", "pending": "pending"}.get(s["state"], "failed"), [])
                   for s in self.pages(f"{root}/commits/{head}/status", "statuses")]
-        states = {}
-        for name, state in found:
+        states, reruns = {}, {}
+        for name, state, again in found:
             states[name] = max(state, states.get(name, state), key=self.WORST_LAST.index)
-        return states
+            if state == "failed":
+                reruns.setdefault(name, []).append(again)
+        # When one of the failures behind a name has no rerun, waiting won't clear it, so none is reported.
+        return states, {name: list(dict.fromkeys(sum(runs, []))) for name, runs in reruns.items() if all(runs)}
 
     def statements(self, comments, reviews):
         found = [(c["created_at"], Statement(self.login(c), c["body"] or "", "", c["updated_at"] != c["created_at"]))
