@@ -695,6 +695,11 @@ class UnfinishedRuns(unittest.TestCase):
                 self.assertEqual(self.lines([(event, "completed", failed), (manual, "completed", passed)]),
                                  ["refused: required check test is failed"])
                 self.assertEqual(self.lines([self.GREEN, self.security("cancelled", event=event), later]), ended)
+                # nor does a later run of another event replace a manual one
+                self.assertEqual(self.lines([(manual, "completed", failed), (event, "completed", passed)]),
+                                 ["refused: required check test is failed"])
+                self.assertEqual(self.lines([self.GREEN, self.security("cancelled", event=manual),
+                                             self.security("success", event=event)]), ended)
 
     def test_the_last_run_is_found_in_the_order_github_lists_them(self):
         def listed_newest_first(*endings):
