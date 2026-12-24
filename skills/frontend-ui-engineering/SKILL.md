@@ -220,16 +220,19 @@ For menus, dialogs, tabs, listboxes and comboboxes, follow the [WAI-ARIA APG pat
 ```tsx
 // Move focus when content changes
 function Dialog({ isOpen, onClose }: DialogProps) {
-  const closeRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
+  // showModal() moves focus into the dialog and keeps it off the page behind; the open attribute doesn't
   useEffect(() => {
-    if (isOpen) closeRef.current?.focus();
+    const dialog = dialogRef.current;
+    if (isOpen && !dialog?.open) dialog?.showModal();
+    if (!isOpen && dialog?.open) dialog.close();
   }, [isOpen]);
 
-  // Trap focus inside dialog when open
+  // onClose also runs when Esc closes the dialog
   return (
-    <dialog open={isOpen}>
-      <button ref={closeRef} onClick={onClose}>Close</button>
+    <dialog ref={dialogRef} onClose={onClose}>
+      <button onClick={() => dialogRef.current?.close()}>Close</button>
       {/* dialog content */}
     </dialog>
   );
