@@ -55,8 +55,9 @@ Otherwise report every "refused:" line. Fix failing checks and review findings o
 no other session is working on, and after pushing a fix ask <reviewer> for a new review. Leave drafts
 and not-ready titles alone. Don't resolve a thread or dismiss a review just to get past a refusal.
 When a line names unfinished runs or a rerun, don't push a fix for it: it counts as a check that is
-still running. If one of those runs is "waiting", also tell the owner now, because a person usually
-has to approve it.
+still running. To merge-pr, a required check that GitHub shows as passed is still pending until every
+run on the commit has ended. If one of those runs is "waiting", also tell the owner now, because a
+person usually has to approve it.
 When a line says a CI run ended without a result, look at that run and tell the owner how it ended.
 Don't rerun a cancelled run unless you know why it was cancelled, and don't push a commit only to
 start CI again.
