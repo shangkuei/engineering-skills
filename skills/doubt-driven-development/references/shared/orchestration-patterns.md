@@ -365,7 +365,7 @@ Is the work one perspective on one artifact?
 Add a new entry only after:
 
 1. You've used the pattern at least twice in real work
-2. You can name a concrete artifact in this repo that demonstrates it
+2. You can name a concrete artifact in this pack that demonstrates it
 3. You can explain why an existing pattern wouldn't have worked
 4. You can describe its anti-pattern shadow (what people will mistakenly build instead)
 
