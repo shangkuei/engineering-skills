@@ -36,6 +36,7 @@ These rules are checked by hooks, and the ones marked CI again by `.github/workf
 | Conventional commit subjects, and a conventional PR title (it becomes the squash commit) | `.githooks/commit-msg`; CI checks the PR's commits and title | Git, CI | Block |
 | Copies of a shared reference stay identical | `.githooks/pre-commit`, on the staged files when a commit touches `references/shared/`; CI | Git, CI | Block |
 | Unit tests in `evals/routing` pass | `.githooks/pre-push`, on the files of each pushed ref's tip; CI | Git, CI | Block |
+| Unit tests for `merge-pr` in `skills/setup-auto-merge/scripts` pass | CI | CI | Block |
 | Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Git | Block |
 | Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Git | Warn |
 | Git hooks are enabled (`core.hooksPath=.githooks`) and not skipped | `scripts/agent_guard.py`, on every `git commit` and `git push` | Agent | Block |
