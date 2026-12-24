@@ -86,6 +86,7 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - A required check has to succeed. Skipped or neutral isn't enough, even when another check with the same name succeeded.
 - Every workflow run on the commit has to finish first, also one that has nothing to do with the required checks. A deploy waiting for approval holds the merge. Don't start `merge-pr` from a workflow run on the same commit: it would wait for itself.
 - Any other failed or cancelled check blocks too. One from GitHub Actions blocks until that same check has run again without failing; a rerun that is still queued or running doesn't clear it. The exception: a check from another app that is rerun in place, or a commit status that goes back to pending, stops blocking as soon as it is pending. A GitHub Actions run that ended badly without a failed check to show for it, such as a cancelled one or one that never started, blocks until it is rerun successfully or a newer run of the same workflow and event succeeds; a skipped one doesn't clear it. A check that is always red, or a workflow that always fails to start, has to be fixed or removed first.
+- Results are kept per workflow and event. A later manual run of a workflow can replace the result of an earlier manual run of it, but never one from a `push` or `pull_request` run.
 - Each merge puts the other open PRs behind the base. Every one of them then needs an update, new checks, and a new review, so they merge one at a time.
 
 ### Step 4: Install `merge-pr`
