@@ -497,6 +497,9 @@ class UnfinishedRuns(unittest.TestCase):
         flows = [{"check_suite_id": i, "workflow_id": (*more, "CI")[0], "name": (*more, "CI")[0], "event": event,
                   "status": status, "conclusion": more[1] if len(more) > 1 else self.ending(status, checks)}
                  for i, (event, status, checks, *more) in enumerate(workflows)]
+        for flow in flows:
+            if isinstance(flow["name"], tuple):
+                flow["workflow_id"], flow["name"] = flow["name"]
         runs = [{"check_suite": {"id": i}, "name": name, "status": status, "conclusion": conclusion}
                 for i, (_, _, checks, *_) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
         return {
@@ -508,7 +511,7 @@ class UnfinishedRuns(unittest.TestCase):
 
     def merge_pr(self, workflows, statuses=(), earlier=None, until=()):
         """workflows: (event, status, {check: (status, conclusion)}[, workflow[, conclusion]]), as listed; a later one has
-        a higher suite number.
+        a higher suite number. A workflow is its name, or (id, name).
         earlier: what GitHub shows instead, until a call with one of `until` in its path was answered.
         Returns (exit code, stderr)."""
         gh = FakeGh(**self.answers(workflows if earlier is None else earlier, statuses))
@@ -659,7 +662,7 @@ class UnfinishedRuns(unittest.TestCase):
                          [f"{self.ENDED}Lint (startup_failure)"])
 
     def test_other_checks_of_the_run_do_not_cover_a_bad_ending(self):
-        for check in (self.OK, ("completed", "skipped")):
+        for check in (self.OK, ("completed", "skipped"), self.QUEUED):   # queued: rerun since the runs were read
             self.assertEqual(self.lines([self.GREEN, self.security("cancelled", {"scan": check})]),
                              [f"{self.ENDED}Security (cancelled)"])
 
@@ -676,6 +679,10 @@ class UnfinishedRuns(unittest.TestCase):
         self.assertEqual(self.lines([self.GREEN, good, bad]), said)
         self.assertEqual(self.lines([self.GREEN, bad, self.security("success", event="push")]), said)
         self.assertEqual(self.lines([self.GREEN, bad, ("pull_request", "completed", {}, "Docs", "success")]), said)
+
+    def test_a_newer_success_of_another_workflow_with_the_same_name_does_not_clear_a_bad_ending(self):
+        bad, good = (("pull_request", "completed", {}, (i, "Security"), end) for i, end in ((1, "cancelled"), (2, "success")))
+        self.assertEqual(self.lines([self.GREEN, bad, good]), [f"{self.ENDED}Security (cancelled)"])
 
     def test_the_last_run_is_found_in_the_order_github_lists_them(self):
         def listed_newest_first(*endings):
