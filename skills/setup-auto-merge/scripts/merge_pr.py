@@ -31,7 +31,8 @@ Any other word of 7 or more hex digits counts as another commit, also a run ID i
 comment is refused; GitHub's REST answer doesn't show that a review was edited.
 
 A required check counts as pending while any workflow run on the commit is unfinished, also one that never
-has that check: until it ends, it may still bring a check with the same name.
+has that check: until it ends, it may still bring a check with the same name. When the last run of a workflow and
+event ended badly and none of its checks shows a failure, the run itself is refused.
 
 The rules below know nothing about a git service. Everything service-specific is in one class with
 read() and merge(), listed in SERVICES.
@@ -84,6 +85,7 @@ class PullRequest:
     files: list = field(default_factory=list)              # every changed path, plus a renamed file's old path
     checks: dict = field(default_factory=dict)             # name -> "success", "pending", "failed" or "skipped"
     reruns: dict = field(default_factory=dict)             # failed check -> the unfinished runs that may replace it
+    failed_runs: list = field(default_factory=list)        # "name (ending)" of each bad run that shows no failed check
     statements: list = field(default_factory=list)         # oldest first
     changes_requested: list = field(default_factory=list)  # logins whose latest review requests changes
 
@@ -123,6 +125,8 @@ def checks_rule(pr, settings, sha):
     for name, state in sorted(pr.checks.items()):
         if state == "failed" and name not in settings["checks"]:
             yield f"check {name} failed{rerun(name)}"
+    for run in pr.failed_runs:
+        yield f"a CI run on this commit ended without a result: {run}"
 
 
 def reviewed_only(statement, sha):
@@ -230,7 +234,7 @@ class GitHub:
         # Right before the check runs: a run that starts between the two reads is missed. Never after them: a run
         # that fails in between would count as finished, with its failed check not in the list.
         workflow_runs = self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")
-        checks, reruns = self.checks(root, head, workflow_runs)
+        checks, reruns, failed_suites = self.checks(root, head, workflow_runs)
         return PullRequest(
             is_open=pr["state"] == "open", draft=pr["draft"], title=pr["title"], body=pr["body"] or "",
             author=pr["user"]["login"], base=base, head=head,
@@ -238,20 +242,35 @@ class GitHub:
             unfinished_runs=self.unfinished(workflow_runs),
             unresolved_threads=unresolved_threads,
             files=[f[k] for f in files for k in ("filename", "previous_filename") if f.get(k)],
-            checks=checks, reruns=reruns,
+            checks=checks, reruns=reruns, failed_runs=self.failed_runs(workflow_runs, failed_suites),
             statements=self.statements(self.pages(f"{root}/issues/{number}/comments"), reviews),
             changes_requested=self.changes_requested(reviews))
 
     @staticmethod
-    def unfinished(workflow_runs):
-        """`name (status)` of each run that has not ended, once each. GitHub allows a run without a name."""
-        return list(dict.fromkeys(f"{r.get('name') or r.get('path') or 'unnamed'} ({r['status']})"
+    def run_name(workflow_run):
+        """GitHub allows a run without a name."""
+        return workflow_run.get("name") or workflow_run.get("path") or "unnamed"
+
+    def unfinished(self, workflow_runs):
+        """`name (status)` of each run that has not ended, once each."""
+        return list(dict.fromkeys(f"{self.run_name(r)} ({r['status']})"
                                   for r in workflow_runs if r["status"] != "completed"))
 
+    def failed_runs(self, workflow_runs, failed_suites):
+        """`name (ending)` of the last run of each workflow and event, once each, when it ended in anything but success
+        and is not in `failed_suites`. A skipped run doesn't count as the last one: it can't hide a bad ending."""
+        last = {}
+        for r in sorted(workflow_runs, key=lambda r: r["check_suite_id"]):
+            if r["status"] != "completed" or self.CHECK_STATES.get(r.get("conclusion")) != "skipped":
+                last[r["workflow_id"], r["event"]] = r
+        return list(dict.fromkeys(f"{self.run_name(r)} ({r.get('conclusion') or 'no conclusion'})"
+                                  for r in last.values() if r["status"] == "completed" and r.get("conclusion") != "success"
+                                  and r["check_suite_id"] not in failed_suites))
+
     def checks(self, root, head, workflow_runs):
-        """Worst state of each name, and the reruns that may replace a failed one. A success counts only from the
-        newest run of its workflow and event. Any other result stays until the same check succeeds or fails again
-        there: a skip or a rerun that is still going can't hide a failure."""
+        """Worst state of each name, the reruns that may replace a failed one, and the suites with a failed check.
+        A success counts only from the newest run of its workflow and event. Any other result stays until the same
+        check succeeds or fails again there: a skip or a rerun that is still going can't hide a failure."""
         source = {r["check_suite_id"]: (r["workflow_id"], r["event"]) for r in workflow_runs}
         runs = self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs")
         results = []
@@ -282,7 +301,8 @@ class GitHub:
             if state == "failed":
                 reruns.setdefault(name, []).append(again)
         # When one of the failures behind a name has no rerun, waiting won't clear it, so none is reported.
-        return states, {name: list(dict.fromkeys(sum(runs, []))) for name, runs in reruns.items() if all(runs)}
+        reruns = {name: list(dict.fromkeys(sum(runs, []))) for name, runs in reruns.items() if all(runs)}
+        return states, reruns, {suite for _, suite, state in results if state == "failed"}
 
     def statements(self, comments, reviews):
         found = [(c["created_at"], Statement(self.login(c), c["body"] or "", "", c["updated_at"] != c["created_at"]))

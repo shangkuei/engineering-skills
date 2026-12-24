@@ -352,7 +352,8 @@ class GitHubAdapter(unittest.TestCase):
         """runs: (suite, name, status, conclusion). workflows: (suite, workflow, event), all finished."""
         runs = [{"check_suite": {"id": i}, "name": n, "status": s, "conclusion": c} for i, n, s, c in runs]
         statuses = [{"context": n, "state": s} for n, s in statuses]
-        workflows = [{"check_suite_id": i, "workflow_id": w, "event": e, "status": "completed"} for i, w, e in workflows]
+        workflows = [{"check_suite_id": i, "workflow_id": w, "event": e, "status": "completed", "conclusion": "success"}
+                     for i, w, e in workflows]
         return self.read(**{self.CHECKS: [{"total_count": len(runs), "check_runs": runs}],
                             self.RUNS: [{"total_count": len(workflows), "workflow_runs": workflows}],
                             self.STATUS: [{"total_count": len(statuses), "statuses": statuses}]}).checks
@@ -485,9 +486,17 @@ class UnfinishedRuns(unittest.TestCase):
     """The whole command against a fake `gh`: does it send the merge call while CI is still running?"""
     OK, FAILED, RUNNING, QUEUED = ("completed", "success"), ("completed", "failure"), ("in_progress", None), ("queued", None)
 
+    @classmethod
+    def ending(cls, status, checks):
+        """How GitHub ends a run with these checks."""
+        if status != "completed":
+            return None
+        return "failure" if cls.FAILED in checks.values() else "success"
+
     def answers(self, workflows, statuses):
-        flows = [{"check_suite_id": i, "workflow_id": (*name, "CI")[0], "name": (*name, "CI")[0], "event": event,
-                  "status": status} for i, (event, status, _, *name) in enumerate(workflows)]
+        flows = [{"check_suite_id": i, "workflow_id": (*more, "CI")[0], "name": (*more, "CI")[0], "event": event,
+                  "status": status, "conclusion": more[1] if len(more) > 1 else self.ending(status, checks)}
+                 for i, (event, status, checks, *more) in enumerate(workflows)]
         runs = [{"check_suite": {"id": i}, "name": name, "status": status, "conclusion": conclusion}
                 for i, (_, _, checks, *_) in enumerate(workflows) for name, (status, conclusion) in checks.items()]
         return {
@@ -498,7 +507,8 @@ class UnfinishedRuns(unittest.TestCase):
             "repos/a/b/issues/7/comments": [[comment(f"No major issues {SHA}")]], "graphql": [FakeGh.threads(True)]}
 
     def merge_pr(self, workflows, statuses=(), earlier=None, until=()):
-        """workflows: (event, status, {check: (status, conclusion)}[, workflow]), as listed; a later one has a higher suite number.
+        """workflows: (event, status, {check: (status, conclusion)}[, workflow[, conclusion]]), as listed; a later one has
+        a higher suite number.
         earlier: what GitHub shows instead, until a call with one of `until` in its path was answered.
         Returns (exit code, stderr)."""
         gh = FakeGh(**self.answers(workflows if earlier is None else earlier, statuses))
@@ -626,6 +636,71 @@ class UnfinishedRuns(unittest.TestCase):
         # one of two failures with this name is not being rerun, so waiting is not enough
         self.assertEqual(self.lines([("push", "completed", {"test": self.FAILED}), failed, ("push", "queued", {})]), [plain])
         self.assertEqual(self.lines([failed, ("pull_request", "queued", {})], [("test", "failure")]), [plain])
+
+    ENDED = "refused: a CI run on this commit ended without a result: "
+    GREEN = ("push", "completed", {"test": OK})
+
+    def security(self, conclusion, checks=None, event="pull_request"):
+        return (event, "completed", checks or {}, "Security", conclusion)
+
+    def test_a_run_that_ended_badly_without_a_failed_check_is_refused(self):
+        for ending in ("startup_failure", "failure", "action_required", "cancelled", "timed_out", "stale", "brand_new"):
+            with self.subTest(ending=ending):
+                self.assertEqual(self.lines([self.GREEN, self.security(ending)]), [f"{self.ENDED}Security ({ending})"])
+        self.assertEqual(self.lines([self.GREEN, self.security(None)]), [f"{self.ENDED}Security (no conclusion)"])
+
+    def test_a_green_result_from_elsewhere_does_not_cover_a_run_without_a_result(self):
+        ended = ("pull_request", "completed", {}, "CI", "startup_failure")
+        said = [f"{self.ENDED}CI (startup_failure)"]
+        self.assertEqual(self.lines([self.GREEN, ended]), said)                # from another event
+        self.assertEqual(self.lines([ended], [("test", "success")]), said)     # from a commit status
+        lint = ("pull_request", "completed", {"lint": self.OK}, "Lint")        # an optional check that was green before
+        self.assertEqual(self.lines([self.GREEN, lint, ("pull_request", "completed", {}, "Lint", "startup_failure")]),
+                         [f"{self.ENDED}Lint (startup_failure)"])
+
+    def test_other_checks_of_the_run_do_not_cover_a_bad_ending(self):
+        for check in (self.OK, ("completed", "skipped")):
+            self.assertEqual(self.lines([self.GREEN, self.security("cancelled", {"scan": check})]),
+                             [f"{self.ENDED}Security (cancelled)"])
+
+    def test_a_skipped_run_neither_blocks_nor_clears_a_bad_ending(self):
+        for ending in ("skipped", "neutral"):
+            self.assertEqual(self.merge_pr([self.GREEN, self.security(ending)]), (0, ""))
+            self.assertEqual(self.lines([self.GREEN, self.security("cancelled"), self.security(ending)]),
+                             [f"{self.ENDED}Security (cancelled)"])
+
+    def test_only_a_newer_success_of_the_same_workflow_and_event_clears_a_bad_ending(self):
+        bad, good = self.security("startup_failure"), self.security("success", {"scan": self.OK})
+        said = [f"{self.ENDED}Security (startup_failure)"]
+        self.assertEqual(self.merge_pr([self.GREEN, bad, good]), (0, ""))
+        self.assertEqual(self.lines([self.GREEN, good, bad]), said)
+        self.assertEqual(self.lines([self.GREEN, bad, self.security("success", event="push")]), said)
+        self.assertEqual(self.lines([self.GREEN, bad, ("pull_request", "completed", {}, "Docs", "success")]), said)
+
+    def test_the_last_run_is_found_in_the_order_github_lists_them(self):
+        def listed_newest_first(*endings):
+            runs = [{"check_suite_id": i, "workflow_id": 5, "name": "Security", "event": "push", "status": "completed",
+                     "conclusion": ending} for i, ending in enumerate(endings)]
+            gh = FakeGh(**{"repos/a/b/actions/runs": [{"total_count": len(runs), "workflow_runs": runs[::-1]}]})
+            with mock.patch.object(m.subprocess, "run", gh):
+                return m.GitHub().read("a/b", 7).failed_runs
+        self.assertEqual(listed_newest_first("cancelled", "success"), [])
+        self.assertEqual(listed_newest_first("success", "cancelled"), ["Security (cancelled)"])
+
+    def test_a_newer_round_that_is_still_going_is_reported_instead(self):
+        self.assertEqual(self.lines([self.GREEN, self.security("cancelled"), ("pull_request", "queued", {}, "Security")]),
+                         ["refused: required check test is pending; unfinished CI runs on this commit: Security (queued)"])
+
+    def test_a_failed_check_that_is_listed_covers_its_own_run_only(self):
+        failed = self.security("failure", {"scan": self.FAILED})
+        self.assertEqual(self.lines([self.GREEN, failed]), ["refused: check scan failed"])
+        self.assertEqual(self.lines([self.GREEN, failed, self.security("cancelled")]),
+                         ["refused: check scan failed", f"{self.ENDED}Security (cancelled)"])
+
+    def test_each_run_without_a_result_gets_one_line(self):
+        self.assertEqual(self.lines([self.GREEN, self.security("cancelled"), self.security("cancelled", event="push"),
+                                     ("push", "completed", {}, "Docs", "stale")]),
+                         [f"{self.ENDED}Security (cancelled)", f"{self.ENDED}Docs (stale)"])
 
 
 if __name__ == "__main__":
