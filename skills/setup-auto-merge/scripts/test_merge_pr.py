@@ -694,6 +694,16 @@ class UnfinishedRuns(unittest.TestCase):
         self.assertEqual(listed_newest_first("cancelled", "success"), [])
         self.assertEqual(listed_newest_first("success", "cancelled"), ["Security (cancelled)"])
 
+    def test_a_malformed_run_does_not_hide_the_other_refusals(self):
+        self.assertEqual(self.lines([self.GREEN, ("push", "queued", {}), self.security([])]),
+                         ["refused: required check test is pending; unfinished CI runs on this commit: CI (queued)",
+                          f"{self.ENDED}Security (no conclusion)"])
+        runs = [{"check_suite_id": suite, "workflow_id": suite, "name": "CI", "event": "push", "status": "queued"}
+                for suite in (1, "2")]
+        gh = FakeGh(**{"repos/a/b/actions/runs": [{"total_count": len(runs), "workflow_runs": runs}]})
+        with mock.patch.object(m.subprocess, "run", gh):
+            self.assertEqual(m.GitHub().read("a/b", 7).unfinished_runs, ["CI (queued)"])
+
     def test_a_newer_round_that_is_still_going_is_reported_instead(self):
         self.assertEqual(self.lines([self.GREEN, self.security("cancelled"), ("pull_request", "queued", {}, "Security")]),
                          ["refused: required check test is pending; unfinished CI runs on this commit: Security (queued)"])

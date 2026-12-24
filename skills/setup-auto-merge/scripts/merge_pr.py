@@ -260,11 +260,15 @@ class GitHub:
         """`name (ending)` of the last run of each workflow and event, once each, when it ended in anything but success
         and is not in `failed_suites`. A skipped run doesn't count as the last one: it can't hide a bad ending."""
         last = {}
-        for r in sorted(workflow_runs, key=lambda r: r["check_suite_id"]):
-            if r["status"] != "completed" or self.CHECK_STATES.get(r.get("conclusion")) != "skipped":
-                last[r["workflow_id"], r["event"]] = r
+        for r in workflow_runs:
+            origin = r["workflow_id"], r["event"]
+            if r["status"] == "completed" and r.get("conclusion") in ("skipped", "neutral"):
+                continue
+            if origin not in last or r["check_suite_id"] > last[origin]["check_suite_id"]:
+                last[origin] = r
         return list(dict.fromkeys(f"{self.run_name(r)} ({r.get('conclusion') or 'no conclusion'})"
-                                  for r in last.values() if r["status"] == "completed" and r.get("conclusion") != "success"
+                                  for r in last.values()
+                                  if r["status"] == "completed" and r.get("conclusion") != "success"
                                   and r["check_suite_id"] not in failed_suites))
 
     def checks(self, root, head, workflow_runs):
