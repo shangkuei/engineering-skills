@@ -143,9 +143,9 @@ One subtlety: the `skills` and `mcpServers` frontmatter fields in a persona are 
 Claude Code enforces only part of this catalog's rule against nesting:
 
 - **Subagents can nest.** ["By default, a subagent can spawn subagents of its own, up to three layers below the main conversation."](https://code.claude.com/docs/en/sub-agents#let-subagents-spawn-their-own-subagents) Unless a persona drops the `Agent` tool, nothing on the platform stops Anti-pattern B (persona-calls-persona) or an Anti-pattern D (deep persona trees) within that limit.
-- **"No nested teams"** — teammates cannot spawn their own teammates, but they can still spawn subagents.
+- **"No nested teams"** — teammates cannot spawn their own teammates, but they can still spawn subagents. A persona's `disallowedTools: Agent` is [documented](https://code.claude.com/docs/en/agent-teams#use-subagent-definitions-for-teammates) to remove that tool from an in-process teammate; the docs don't say whether it applies to a split-pane one.
 
-"Personas do not invoke other personas" is therefore this pack's own rule, for the reasons given under those anti-patterns. Check for it when you review a new persona or command.
+"Personas do not invoke other personas" is therefore this pack's own rule, for the reasons given under those anti-patterns. Check for it when you review a new persona or command. Give every new persona `disallowedTools: Agent` in its frontmatter, as the existing ones have.
 
 ### Built-in subagents to know about
 
@@ -237,12 +237,12 @@ theories. Update findings as consensus emerges. Only converge when
 two teammates agree they can disprove the others'.
 ```
 
-The lead spawns three teammates referencing the existing persona names. The persona body is **appended** to each teammate's system prompt as additional instructions (on top of the team-coordination instructions the lead installs); the trigger prompt above becomes their task.
+The lead spawns three teammates referencing the existing persona names. For an in-process teammate, the persona body is **appended** to the default system prompt as additional instructions; for a split-pane one, it **replaces** the default system prompt. The trigger prompt above becomes their task.
 
 ### What happens
 
 1. Each teammate runs in its own context window, exploring the codebase from its own lens.
-2. Teammates use `message` to send findings to each other directly. The lead doesn't have to relay.
+2. Teammates use `SendMessage` to send findings to each other directly. The lead doesn't have to relay.
 3. The shared task list shows who's investigating what — visible at any time with `Ctrl+T` (in-process mode) or in a tmux pane (split mode).
 4. When `code-reviewer` finds a `Promise.all` that should be sequential, it messages `security-auditor` to confirm the auth call isn't part of the race. `security-auditor` checks and replies — either confirming the race is the real issue or producing counter-evidence.
 5. `test-engineer` proposes a focused integration test for whichever theory is winning, which the team uses to verify before declaring consensus.
