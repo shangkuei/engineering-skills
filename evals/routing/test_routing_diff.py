@@ -1,4 +1,4 @@
-"""Unit tests for the deterministic parts of the routing diff. Run: python3 -m unittest discover evals/routing"""
+"""Unit tests for the deterministic parts of the routing diff. Run: python3 -m unittest discover -s evals/routing -v"""
 import os, sys, unittest
 from unittest import mock
 
