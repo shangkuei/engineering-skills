@@ -229,7 +229,7 @@ function Dialog({ isOpen, onClose }: DialogProps) {
     if (!isOpen && dialog?.open) dialog.close();
   }, [isOpen]);
 
-  // onClose also runs when Esc closes the dialog
+  // onClose runs on every close: Esc, the button, or isOpen turning false
   return (
     <dialog ref={dialogRef} onClose={onClose}>
       <button onClick={() => dialogRef.current?.close()}>Close</button>
