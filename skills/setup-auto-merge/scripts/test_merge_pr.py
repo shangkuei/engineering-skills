@@ -684,6 +684,18 @@ class UnfinishedRuns(unittest.TestCase):
         bad, good = (("pull_request", "completed", {}, (i, "Security"), end) for i, end in ((1, "cancelled"), (2, "success")))
         self.assertEqual(self.lines([self.GREEN, bad, good]), [f"{self.ENDED}Security (cancelled)"])
 
+    def test_a_manual_run_replaces_only_an_earlier_manual_run(self):
+        manual, failed, passed = "workflow_dispatch", {"test": self.FAILED}, {"test": self.OK}
+        ended = [f"{self.ENDED}Security (cancelled)"]
+        later = self.security("success", event=manual)
+        self.assertEqual(self.merge_pr([(manual, "completed", failed), (manual, "completed", passed)]), (0, ""))
+        self.assertEqual(self.merge_pr([self.GREEN, self.security("cancelled", event=manual), later]), (0, ""))
+        for event in ("push", "pull_request"):
+            with self.subTest(event=event):
+                self.assertEqual(self.lines([(event, "completed", failed), (manual, "completed", passed)]),
+                                 ["refused: required check test is failed"])
+                self.assertEqual(self.lines([self.GREEN, self.security("cancelled", event=event), later]), ended)
+
     def test_the_last_run_is_found_in_the_order_github_lists_them(self):
         def listed_newest_first(*endings):
             runs = [{"check_suite_id": i, "workflow_id": 5, "name": "Security", "event": "push", "status": "completed",
