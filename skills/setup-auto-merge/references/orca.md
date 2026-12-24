@@ -81,7 +81,7 @@ waiting on the same commit <hours> ago, tell the owner, also only once: a wait t
 reason, even if they already know the refusal. Don't do this for a run they already know is "waiting".
 Before telling the owner about a refusal, a run, a check or a review, look for it in <notes file>.
 After telling them, add it there with its pull request, commit, reason and the current UTC date and
-time. The next runs tell from its first note how long it has been waiting.
+time. The next runs tell from the first note for that commit and reason how long it has been waiting.
 Start your report with what is new. Put refusals the owner already knows about in one last line that
 still names each pull request and reason.
 ```
