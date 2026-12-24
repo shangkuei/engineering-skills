@@ -30,6 +30,9 @@ line that starts with `clean`, and must name the commit it reviewed (10 characte
 Any other word of 7 or more hex digits counts as another commit, also a run ID in a link. An edited
 comment is refused; GitHub's REST answer doesn't show that a review was edited.
 
+A required check counts as pending while any workflow run on the commit is unfinished, also one that never
+has that check: until it ends, it may still bring a check with the same name.
+
 The rules below know nothing about a git service. Everything service-specific is in one class with
 read() and merge(), listed in SERVICES.
 
@@ -76,6 +79,7 @@ class PullRequest:
     base: str
     head: str
     contains_base_tip: bool
+    runs_unfinished: bool  # a CI run on the head is queued or running, so checks may still be added or change
     unresolved_threads: int
     files: list = field(default_factory=list)              # every changed path, plus a renamed file's old path
     checks: dict = field(default_factory=dict)             # name -> "success", "pending", "failed" or "skipped"
@@ -108,6 +112,8 @@ def head_rule(pr, settings, sha):
 def checks_rule(pr, settings, sha):
     for name in settings["checks"]:
         state = pr.checks.get(name, "missing")
+        if pr.runs_unfinished and state in ("success", "missing"):
+            state = "pending: a CI run on this commit has not finished"
         if state != "success":
             yield f"required check {name} is {state}"
     for name, state in sorted(pr.checks.items()):
@@ -215,34 +221,41 @@ class GitHub:
         if len(files) != pr["changed_files"]:   # GitHub stops listing files on very large pull requests
             raise Unreadable(f"GitHub listed {len(files)} of {pr['changed_files']} changed files")
         reviews = self.pages(f"{root}/pulls/{number}/reviews")
+        comparison = self.api(f"{root}/compare/{quote(base, safe='')}...{head}")
+        unresolved_threads = self.unresolved_threads(repo, number)
+        # Right before the check runs: a run that starts between the two reads is missed. Never after them: a run
+        # that fails in between would count as finished, with its failed check not in the list.
+        workflow_runs = self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")
+        checks = self.checks(root, head, workflow_runs)
         return PullRequest(
             is_open=pr["state"] == "open", draft=pr["draft"], title=pr["title"], body=pr["body"] or "",
             author=pr["user"]["login"], base=base, head=head,
-            contains_base_tip=self.api(f"{root}/compare/{quote(base, safe='')}...{head}")["behind_by"] == 0,
-            unresolved_threads=self.unresolved_threads(repo, number),
+            contains_base_tip=comparison["behind_by"] == 0,
+            runs_unfinished=any(r["status"] != "completed" for r in workflow_runs),
+            unresolved_threads=unresolved_threads,
             files=[f[k] for f in files for k in ("filename", "previous_filename") if f.get(k)],
-            checks=self.checks(root, head),
+            checks=checks,
             statements=self.statements(self.pages(f"{root}/issues/{number}/comments"), reviews),
             changes_requested=self.changes_requested(reviews))
 
-    def checks(self, root, head):
+    def checks(self, root, head, workflow_runs):
         """Worst state of each name. A success counts only from the newest run of its workflow and event. Any
-        other result stays until the same check really runs again there: a skip can't hide a failure."""
-        source = {r["check_suite_id"]: (r["workflow_id"], r["event"])
-                  for r in self.pages(f"{root}/actions/runs?head_sha={head}", "workflow_runs")}
+        other result stays until the same check succeeds or fails again there: a skip or a rerun that is still
+        going can't hide a failure."""
+        source = {r["check_suite_id"]: (r["workflow_id"], r["event"]) for r in workflow_runs}
         runs = self.pages(f"{root}/commits/{head}/check-runs?filter=latest", "check_runs")
         results = []
         for run in runs:
             suite = run["check_suite"]["id"]
             state = self.CHECK_STATES.get(run["conclusion"], "failed") if run["status"] == "completed" else "pending"
             results.append(((source.get(suite, suite), run["name"]), suite, state))
-        newest, last_real = {}, {}
+        newest, last_finished = {}, {}
         for suite, origin in [*source.items(), *((suite, key[0]) for key, suite, _ in results)]:
             newest[origin] = max(suite, newest.get(origin, suite))
         for key, suite, state in results:
-            if state != "skipped":
-                last_real[key] = max(suite, last_real.get(key, suite))
-        found = [(key[1], state) for key, suite, state in results if suite >= last_real.get(key, suite)
+            if state in ("success", "failed"):
+                last_finished[key] = max(suite, last_finished.get(key, suite))
+        found = [(key[1], state) for key, suite, state in results if suite >= last_finished.get(key, suite)
                  and (state != "success" or suite == newest[key[0]])]
         found += [(s["context"], {"success": "success", "pending": "pending"}.get(s["state"], "failed"))
                   for s in self.pages(f"{root}/commits/{head}/status", "statuses")]

@@ -84,7 +84,8 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - A rebase makes a new commit, so it needs a new review, even when nothing in the diff changed. So does anything the reviewer says after its clean verdict.
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 - A required check has to succeed. Skipped or neutral isn't enough, even when another check with the same name succeeded.
-- Any other failed or cancelled check blocks too, until that same check runs again. One that is always red has to be fixed or removed first.
+- Every workflow run on the commit has to finish first, also one that has nothing to do with the required checks. A deploy waiting for approval holds the merge. Don't start `merge-pr` from a workflow run on the same commit: it would wait for itself.
+- Any other failed or cancelled check blocks too. One from GitHub Actions blocks until that same check has run again without failing; a rerun that is still queued or running doesn't clear it. The exception: a check from another app that is rerun in place, or a commit status that goes back to pending, stops blocking as soon as it is pending. A check that is always red has to be fixed or removed first.
 - Each merge puts the other open PRs behind the base. Every one of them then needs an update, new checks, and a new review, so they merge one at a time.
 
 ### Step 4: Install `merge-pr`

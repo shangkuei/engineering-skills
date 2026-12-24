@@ -8,7 +8,7 @@ Write the full path the same way in the rule and in the command: these tools mat
 
 Tested on 2026-12-23 with Claude Code 2.1.357, codex-cli 0.180.0 and agy 1.6.3 on macOS, first with a stand-in for `merge-pr`, then with real pull requests in a private GitHub repository. Tested means seen there; documented means the tool's docs say so and nobody here has tried it. Run Step 7 again after upgrading a tool.
 
-Besides `merge-pr`, each example allows `gh pr view`, so the agent can read the head SHA: `gh pr view <n> --repo <owner/repo> --json headRefOid`. That rule covers every repository the login can read, and no prefix rule can narrow it, so tell the user. A run that also lists pull requests, comments, or pushes needs a rule for each of those commands (`gh pr list`, `gh pr comment`, `git push`), and the same sandbox exception. Add only what its prompt asks for.
+Besides `merge-pr`, each example allows `gh pr view`, so the agent can read the head SHA: `gh pr view <n> --repo <owner/repo> --json headRefOid`. That rule covers every repository the login can read, so tell the user. A prefix rule can narrow it, but not fully. Tested on 2026-12-24 with `codex execpolicy check` only: a rule on `gh pr view --repo acme/billing` doesn't match `--repo acme/other`, but still matches when a second `--repo acme/other` follows at the end. It also doesn't match with the PR number before `--repo`, so the agent would have to put `--repo` first. A run that also lists pull requests, comments, or pushes needs a rule for each of those commands (`gh pr list`, `gh pr comment`, `git push`). It may need a way past the tool's sandbox for them too; the notes below cover that only for `gh pr view` and `merge-pr`. Add only what its prompt asks for.
 
 A `git push` rule also allows a push straight to the base branch, which skips `merge-pr` and every check. Add one only where the service blocks such pushes for the agent's login, admin bypass included. Otherwise leave pushes out.
 
@@ -74,7 +74,7 @@ codex execpolicy check --rules ~/.codex/rules/merge-pr.rules /Users/me/.local/bi
 - Tested: a rule matches only a leading run of words. `gh pr -R acme/billing merge 7` gets past the first `forbidden` rule, and `gh api <path> -X PUT` and `gh api -XPUT <path>` get past the second. The last rule also blocks other `gh api -X PUT` calls; leave it out if agents need them.
 - Tested: inside Codex's sandbox `gh pr view` has no network, and the agent needs it to learn the head SHA.
 - Tested: an allowed command runs outside the sandbox without a prompt, and a real merge went through that way. Documented: the strictest matching rule wins, so a `prompt` or `forbidden` rule elsewhere that matches `merge-pr` cancels the allow.
-- Tested in a running session: Codex also reads `<repo>/.codex/rules/` once the project is trusted, which keeps the rule with the repository. A branch can then change it, so list `.codex/` under `human_only`, without a leading slash: Codex reads these folders in subfolders too.
+- Tested in a running session: Codex also reads `<repo>/.codex/rules/` once the project is trusted, which keeps the rule with the repository. A branch can then change it, so list `.codex/` under `human_only`, without a leading slash. That covers the folder in subfolders as well; these notes don't show whether Codex reads rules from there.
 - Documented: the default workspace sandbox stops writes outside the workspace, which protects the command and its settings. Full access mode does not.
 
 ## Antigravity (agy)
