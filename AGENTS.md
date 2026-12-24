@@ -8,6 +8,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 | --- | --- |
 | `skills/<name>/SKILL.md` | One skill per folder. The folder name matches the `name` in the frontmatter. |
 | `skills/<name>/references/` | Supporting files the skill loads on demand. `references/shared/` holds files meant for sharing; when several skills use one, each has an identical copy. |
+| `skills/<name>/scripts/` | Present on some skills only. Scripts the skill runs or copies out for use, with their unit tests if they have any. |
 | `skills/<name>/agents/openai.yaml` | Present on entry skills only. It sets `allow_implicit_invocation: false` for Codex. |
 | `agents/*.md` | Specialist reviewer agents. `launch` calls `code-reviewer`, `security-auditor`, and `test-engineer`; the others are invoked by name. |
 | `docs/upstreams.md` | Provenance log for every ported skill: source, pinned commit, license, and what was adopted. |
@@ -23,18 +24,19 @@ Guidance for coding agents working in this repository. For what the pack is and 
 - **Entry skills** (`spec`, `plan`, `build`, `test`, `review`, `constraints`, `launch`) set `disable-model-invocation: true` and have an `agents/openai.yaml`, so they only run when invoked by name. Keep both in step when you add or rename one.
 - **Descriptions decide routing.** Start with what the skill does, then list concrete "Use when ..." triggers. Add "Not for ... (use X)" when a neighbouring skill could be picked instead. Edits to installed skills take effect immediately through the symlinks, so run `evals/routing/routing_diff.py` before you push a description change and record the result in `evals/routing/README.md`. The pre-push hook checks this (see Enforced rules).
 - **The hooks catch habit and forgetting; they are not a security boundary.** Anyone can skip a git hook. `scripts/agent_guard.py` blocks whole classes of skipping (`--no-verify` and its abbreviations, `commit -n`, any `hookspath` override, `--config-env`, `GIT_CONFIG_*`), matched as git parses them, ignoring case. A new spelling of one of those classes, or a legitimate command it blocks, is a bug in the guard (see Enforced rules); its fix comes with a test in `evals/routing/test_hooks.py`. A bypass that takes deliberate effort, such as editing the hook or pushing through another tool, is out of scope.
-- **Keep each workflow skill self-contained.** A workflow skill's own instructions and reference files must be usable when it is installed alone, which is why shared references are copied, not linked. It may point to another skill or an agent, including for a later phase. Entry skills, `using-agent-skills`, and `skill-port` are the exceptions: they need other parts of the pack. Entry skills load other skills through `../<skill>/SKILL.md`, and `launch` also reads `agents/` and the orchestration guide in `doubt-driven-development`. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
+- **Keep each workflow skill self-contained.** A workflow skill's own instructions and reference files must be usable when it is installed alone, which is why shared references are copied, not linked. It may point to another skill or an agent, including for a later phase. Entry skills, `using-agent-skills`, and `skill-port` are the exceptions: they need other parts of the pack. Entry skills load other skills through `../<skill>/SKILL.md`, `review` also reads the repo-audit reference in `code-review-and-quality`, and `launch` also reads `agents/`, the orchestration guide in `doubt-driven-development`, and the accessibility checklist in `shipping-and-launch`. If you change a file under `references/shared/`, update every copy and run `scripts/check-shared-refs.sh`.
 - When you add a skill, also add it to the routing map in `skills/using-agent-skills/SKILL.md` and to the tables in `README.md`.
 
 ## Enforced rules
 
-These rules are checked by hooks, and the ones marked CI again by `.github/workflows/checks.yml`. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
+These rules are checked by hooks, by CI (`.github/workflows/checks.yml`), or by both; the Layer column says which. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
 | Conventional commit subjects, and a conventional PR title (it becomes the squash commit) | `.githooks/commit-msg`; CI checks the PR's commits and title | Git, CI | Block |
 | Copies of a shared reference stay identical | `.githooks/pre-commit`, on the staged files when a commit touches `references/shared/`; CI | Git, CI | Block |
 | Unit tests in `evals/routing` pass | `.githooks/pre-push`, on the files of each pushed ref's tip; CI | Git, CI | Block |
+| Unit tests for `merge-pr` in `skills/setup-auto-merge/scripts` pass | CI | CI | Block |
 | Routing doesn't regress, and a changed trigger has eval prompts | `.githooks/pre-push` | Git | Block |
 | Human-only paths need the maintainer | `.githooks/pre-push` prints a note; the approval itself is judgment | Git | Warn |
 | Git hooks are enabled (`core.hooksPath=.githooks`) and not skipped | `scripts/agent_guard.py`, on every `git commit` and `git push` | Agent | Block |
@@ -53,6 +55,14 @@ Use the `skill-port` skill. Every port must:
 
 ```bash
 scripts/check-shared-refs.sh
+```
+
+```bash
+python3 -m unittest discover -s evals/routing -v
+```
+
+```bash
+python3 -m unittest discover -s skills/setup-auto-merge/scripts -v
 ```
 
 ```bash
@@ -86,7 +96,7 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
 
   Raise checklist:
   - [ ] The local review rounds below have ended with nothing left to fix.
-  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh` and `python3 -m unittest discover evals/routing`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
+  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh`, `python3 -m unittest discover evals/routing`, and `python3 -m unittest discover -s skills/setup-auto-merge/scripts -v`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
   - [ ] When a skill's behavior changed: the `skill-creator` review ran after the last local round and is recorded in the body.
   - [ ] When `AGENTS.md` or `CLAUDE.md` changed: the instruction-file review ran after the last change to either file (a clean rebase doesn't count) and is recorded in the body.
