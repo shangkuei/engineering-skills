@@ -120,7 +120,7 @@ A `refused:` line is an instruction, not an error to retry: fix that cause or ha
 
 When the line names unfinished runs or a rerun, don't push a fix for it; the run has to end first. The word in brackets is the status GitHub reports: `waiting` usually means a person has to approve a deployment, so tell the user now. With any other status, such as `queued` or `in_progress`, wait: the run is still going. A failed line that names no rerun doesn't prove that none is under way: GitHub may still be showing the old result.
 
-When the line says a CI run ended without a result, look at the run itself: there is usually no failed check to open. The word in brackets is how it ended. `action_required` means a person has to approve the run, so tell the user. Don't rerun a cancelled run unless you know why it was cancelled, and tell the user instead; a workflow that failed to start needs a fix to its file, not a rerun.
+When the line says a CI run ended without a result, look at the run itself: there is usually no failed check to open. The word in brackets is how it ended. `action_required` means a person has to approve the run, so tell the user. Don't rerun a cancelled run unless you know why it was cancelled, and tell the user instead; a workflow that failed to start usually needs a fix to its file, not a rerun.
 
 ### Step 7: Prove it
 
