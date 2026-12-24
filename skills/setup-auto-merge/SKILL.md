@@ -85,7 +85,7 @@ These rules are stricter than many written policies. If the policy disagrees, te
 - `merge-pr` always refuses human-only paths. The person who approves such a PR merges it.
 - A required check has to succeed. Skipped or neutral isn't enough, even when another check with the same name succeeded.
 - Every workflow run on the commit has to finish first, also one that has nothing to do with the required checks. A deploy waiting for approval holds the merge. Don't start `merge-pr` from a workflow run on the same commit: it would wait for itself.
-- Any other failed or cancelled check blocks too. One from GitHub Actions blocks until that same check has run again without failing; a rerun that is still queued or running doesn't clear it. The exception: a check from another app that is rerun in place, or a commit status that goes back to pending, stops blocking as soon as it is pending. A check that is always red has to be fixed or removed first.
+- Any other failed or cancelled check blocks too. One from GitHub Actions blocks until that same check has run again without failing; a rerun that is still queued or running doesn't clear it. The exception: a check from another app that is rerun in place, or a commit status that goes back to pending, stops blocking as soon as it is pending. A GitHub Actions run that ended badly without a failed check to show for it, such as a cancelled one or one that never started, blocks until it is rerun successfully or a newer run of the same workflow and event succeeds; a skipped one doesn't clear it. A check that is always red, or a workflow that always fails to start, has to be fixed or removed first.
 - Each merge puts the other open PRs behind the base. Every one of them then needs an update, new checks, and a new review, so they merge one at a time.
 
 ### Step 4: Install `merge-pr`
@@ -119,6 +119,8 @@ Then write into the repository's merge rules that agents merge only with `merge-
 A `refused:` line is an instruction, not an error to retry: fix that cause or hand it over. Fixing means the work behind it: marking a draft ready, renaming a not-ready title, resolving a thread, or dismissing a review just to get past the refusal is a bypass. An `unknown:` line means the merge may have happened: look at the PR before doing anything else. A run merged only if it printed `merged <sha>`. Don't trust the agent's own exit code: agy, for one, exits 0 when a command was denied.
 
 When the line names unfinished runs or a rerun, don't push a fix for it; the run has to end first. The word in brackets is the status GitHub reports: `waiting` usually means a person has to approve a deployment, so tell the user now. With any other status, such as `queued` or `in_progress`, wait: the run is still going. A failed line that names no rerun doesn't prove that none is under way: GitHub may still be showing the old result.
+
+When the line says a CI run ended without a result, look at the run itself: there is usually no failed check to open. The word in brackets is how it ended. `action_required` means a person has to approve the run, so tell the user. Don't rerun a cancelled run unless you know why it was cancelled, and tell the user instead; a workflow that failed to start usually needs a fix to its file, not a rerun.
 
 ### Step 7: Prove it
 
