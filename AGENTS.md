@@ -29,7 +29,7 @@ Guidance for coding agents working in this repository. For what the pack is and 
 
 ## Enforced rules
 
-These rules are checked by hooks, by CI (`.github/workflows/checks.yml`), or by both; the Layer column says which. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's fix goes in its own PR, since hooks are human-only paths.
+These rules are checked by hooks, by CI (`.github/workflows/checks.yml`), or by both; the Layer column says which. CI can't be skipped from a laptop, but it blocks a merge only while `checks` is a required status check in the main ruleset, which the maintainer sets. Follow the hook's message; don't route around it. If a hook or CI blocks legitimate work, stop and tell the maintainer; the hook's or workflow's fix goes in its own PR, since both are human-only paths.
 
 | Rule | Enforced by | Layer | Effect |
 | --- | --- | --- | --- |
@@ -96,7 +96,7 @@ These rules apply to every PR, whoever opens it. The default is a review loop: t
 
   Raise checklist:
   - [ ] The local review rounds below have ended with nothing left to fix.
-  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh`, `python3 -m unittest discover evals/routing`, and `python3 -m unittest discover -s skills/setup-auto-merge/scripts -v`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
+  - [ ] The local checks passed once, after the last round: `scripts/check-shared-refs.sh`, `python3 -m unittest discover -s evals/routing -v`, and `python3 -m unittest discover -s skills/setup-auto-merge/scripts -v`, plus `python3 evals/routing/routing_diff.py` when a skill's frontmatter changed (the `.githooks/pre-push` hook runs it on push).
   - [ ] The body fills every section of `.github/pull_request_template.md`. A PR missing a section is not ready.
   - [ ] When a skill's behavior changed: the `skill-creator` review ran after the last local round and is recorded in the body.
   - [ ] When `AGENTS.md` or `CLAUDE.md` changed: the instruction-file review ran after the last change to either file (a clean rebase doesn't count) and is recorded in the body.
