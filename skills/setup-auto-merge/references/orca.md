@@ -93,6 +93,8 @@ Start your report with what is new. Put refusals the owner already knows about i
 still names each pull request and reason.
 ```
 
+If `<reviewer>` reviews every new commit without being asked, add a line to this prompt that says so; without that line, the runs can ask for a second review of each commit.
+
 By default, a bot's scheduled run posts its report in the bot's Chat, or in the other chat or thread the schedule was created from, so the owner sees one report per run.
 
 A bot's scheduled run starts in the bot's own folder by default, so make `<notes file>` a full path there. For a schedule without a bot, use any fixed folder outside every checkout that the agent may write to. A run that can't read or write it tells the owner again, which is better than a missed message.
