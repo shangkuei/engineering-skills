@@ -31,10 +31,11 @@ Execute accessibility checks in this order:
 
 ```bash
 # axe-core rules through pinned @axe-core/cli (the axe-core package ships no CLI)
-npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --exit
+# target-size is off unless its tag (wcag22aa) is named; best-practice keeps axe's other default rules
+npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --tags wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa,best-practice --exit
 
 # Keep the JSON for the accessibility-auditor
-npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --dir ./a11y-reports --save axe.json
+npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --tags wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa,best-practice --dir ./a11y-reports --save axe.json
 
 # Pinned pa11y for HTML validation (WCAG2AA rules via HTML_CodeSniffer)
 npx --yes pa11y@9.1.1 http://localhost:3000
