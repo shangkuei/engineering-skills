@@ -124,7 +124,8 @@ Quick reference for WCAG 2.2 AA conformance. Use `frontend-ui-engineering` while
 
 ```bash
 # Automated audit (versions pinned for repeatable browser-driver behavior)
-npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --exit
+# target-size is off unless its tag (wcag22aa) is named; best-practice keeps axe's other default rules
+npx --yes @axe-core/cli@4.13.0 http://localhost:3000 --tags wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa,best-practice --exit
 npx --yes pa11y@9.1.1 http://localhost:3000
 
 # In browser

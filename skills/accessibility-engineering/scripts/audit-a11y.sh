@@ -13,6 +13,8 @@ set -e
 
 SCRIPT_NAME="audit-a11y"
 AXE_VERSION="4.13.0"
+# target-size is off unless its tag (wcag22aa) is named; best-practice keeps axe's other default rules
+AXE_TAGS="wcag2a,wcag2aa,wcag21a,wcag21aa,wcag22aa,best-practice"
 PA11Y_VERSION="9.1.1"
 TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT
@@ -30,7 +32,7 @@ fi
 case "$MODE" in
   url)
     echo "Running axe-core audit on $TARGET..." >&2
-    if npx --yes "@axe-core/cli@$AXE_VERSION" "$TARGET" --dir "$TEMP_DIR" --save axe-report.json >&2; then
+    if npx --yes "@axe-core/cli@$AXE_VERSION" "$TARGET" --tags "$AXE_TAGS" --dir "$TEMP_DIR" --save axe-report.json >&2; then
       AXE_EXIT=0
     else
       AXE_EXIT=$?
